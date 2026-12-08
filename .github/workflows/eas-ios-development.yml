@@ -11,6 +11,8 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/eas-ios-development.yml"
+      - "targets/v1ce-widget/**"
+      - "lib/widgetCache.ts"
 
 jobs:
   build:
@@ -40,4 +42,4 @@ jobs:
           fi
 
       - name: Start iOS development build
-        run: npx eas-cli@latest build --platform ios --profile development --non-interactive
+        run: npx eas-cli@latest build --platform ios --profile development --non-interactive --message "Widget PFP + spacing installer"
