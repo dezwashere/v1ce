@@ -18,6 +18,7 @@ private let coinMottoKey = "v1ce_widget_coin_motto"
 private let coinBackIconKey = "v1ce_widget_coin_back_icon"
 private let isPremiumKey = "v1ce_widget_is_premium"
 private let personalQuoteKey = "v1ce_widget_personal_quote"
+private let avatarURLKey = "v1ce_widget_avatar_url"
 private let selectedFriendsKey = "v1ce_widget_selected_friends"
 
 private struct MarkerFriendAvatar: View {
@@ -49,6 +50,25 @@ private struct MarkerFriendAvatar: View {
   }
 }
 
+private struct WidgetProfileAvatar: View {
+  let urlString: String
+
+  var body: some View {
+    Group {
+      if let url = URL(string: urlString), url.scheme == "https" {
+        AsyncImage(url: url) { image in
+          image.resizable().scaledToFill()
+        } placeholder: {
+          MarkerFriendAvatar()
+        }
+      } else {
+        MarkerFriendAvatar()
+      }
+    }
+    .clipShape(Circle())
+  }
+}
+
 private struct WidgetFriend: Decodable, Identifiable {
   let id: String
   let name: String
@@ -77,6 +97,7 @@ struct Snapshot: Codable {
   let coinBackIcon: String
   let isPremium: Bool
   let personalQuote: String
+  let avatarURL: String
 
   init(
     sobrietyDate: String,
@@ -91,7 +112,8 @@ struct Snapshot: Codable {
     coinMotto: String,
     coinBackIcon: String,
     isPremium: Bool,
-    personalQuote: String
+    personalQuote: String,
+    avatarURL: String
   ) {
     self.sobrietyDate = sobrietyDate
     self.displayName = displayName
@@ -106,6 +128,7 @@ struct Snapshot: Codable {
     self.coinBackIcon = coinBackIcon
     self.isPremium = isPremium
     self.personalQuote = personalQuote
+    self.avatarURL = avatarURL
   }
 
   init(from decoder: Decoder) throws {
@@ -123,6 +146,7 @@ struct Snapshot: Codable {
     coinBackIcon = try c.decodeIfPresent(String.self, forKey: .coinBackIcon) ?? "none"
     isPremium = try c.decodeIfPresent(Bool.self, forKey: .isPremium) ?? false
     personalQuote = try c.decodeIfPresent(String.self, forKey: .personalQuote) ?? ""
+    avatarURL = try c.decodeIfPresent(String.self, forKey: .avatarURL) ?? ""
   }
 }
 
@@ -145,7 +169,8 @@ private func snap() -> Snapshot? {
       coinMotto: defaults.string(forKey: coinMottoKey) ?? "",
       coinBackIcon: defaults.string(forKey: coinBackIconKey) ?? "none",
       isPremium: defaults.integer(forKey: isPremiumKey) != 0,
-      personalQuote: defaults.string(forKey: personalQuoteKey) ?? ""
+      personalQuote: defaults.string(forKey: personalQuoteKey) ?? "",
+      avatarURL: defaults.string(forKey: avatarURLKey) ?? ""
     )
   }
 
@@ -359,21 +384,24 @@ struct V1CEWidgetView: View {
             .stroke(border, lineWidth: 2)
             .frame(width: max(0, coinSide - 10), height: max(0, coinSide - 10))
         }
-        VStack(spacing: 2) {
+        VStack(spacing: isSmall ? 1 : 4) {
           Text("\(value.0)")
             .font(numberFont)
             .minimumScaleFactor(0.45)
             .lineLimit(1)
+            .padding(.bottom, isSmall ? 0 : 1)
           Text(value.1)
             .font(labelFont)
             .tracking(1.8)
             .lineLimit(1)
-          Text((data?.coinMotto.isEmpty == false ? data?.coinMotto : nil) ?? "FREE FROM")
-            .font(detailFont)
-            .tracking(1.2)
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .minimumScaleFactor(0.58)
+          if family != .systemLarge || data?.coinMotto.isEmpty == false {
+            Text((data?.coinMotto.isEmpty == false ? data?.coinMotto : nil) ?? "FREE FROM")
+              .font(detailFont)
+              .tracking(1.2)
+              .multilineTextAlignment(.center)
+              .lineLimit(2)
+              .minimumScaleFactor(0.58)
+          }
           if entry.showBack, let icon = data?.coinBackIcon, icon != "none" {
             let symbol: String = {
               switch icon {
@@ -416,14 +444,20 @@ struct V1CEWidgetView: View {
           coin.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if isMedium {
           HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 4) {
-              Text("\(value.0) \(value.1)")
-                .font(.system(size: 23, weight: .semibold, design: .rounded))
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
-              Text("SOBRIETY")
-                .font(.system(size: 10, weight: .medium))
-                .tracking(2)
+            VStack(alignment: .leading, spacing: 6) {
+              HStack(spacing: 8) {
+                WidgetProfileAvatar(urlString: data?.avatarURL ?? "")
+                  .frame(width: 38, height: 38)
+                VStack(alignment: .leading, spacing: 1) {
+                  Text("\(value.0) \(value.1)")
+                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                  Text("SOBRIETY")
+                    .font(.system(size: 9, weight: .medium))
+                    .tracking(1.8)
+                }
+              }
               ViewThatFits(in: .vertical) {
                 ForEach([12.0, 11.0, 10.0, 9.0], id: \.self) { fontSize in
                   Text(data?.personalQuote.isEmpty == false ? (data?.personalQuote ?? "") : "Add a personal quote in your profile")
@@ -450,6 +484,7 @@ struct V1CEWidgetView: View {
                 .lineLimit(1).minimumScaleFactor(0.7)
             }
             coin.frame(width: coinSide, height: coinSide)
+              .padding(.vertical, 2)
             Spacer(minLength: 0)
             HStack(alignment: .top, spacing: 6) {
               ForEach(0..<3, id: \.self) { index in
