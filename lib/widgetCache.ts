@@ -25,6 +25,7 @@ const IOS_WIDGET_KEYS = {
   coinBackIcon: "v1ce_widget_coin_back_icon",
   isPremium: "v1ce_widget_is_premium",
   personalQuote: "v1ce_widget_personal_quote",
+  avatarUrl: "v1ce_widget_avatar_url",
 } as const;
 
 export type WidgetProfileSnapshot = {
@@ -44,6 +45,7 @@ export type WidgetProfileSnapshot = {
   coinBackIcon: string;
   isPremium: boolean;
   personalQuote: string;
+  avatarUrl: string;
   substances: string[];
 };
 
@@ -65,6 +67,7 @@ export function toWidgetProfileSnapshot(profile: SobrietyProfile): WidgetProfile
     coinBackIcon: profile.coin_back_icon || "none",
     isPremium: !!profile.is_premium,
     personalQuote: (profile.personal_quote || "").slice(0, 90),
+    avatarUrl: profile.avatar_url || "",
     substances: Array.isArray(profile.substances) ? profile.substances : [],
   };
 }
@@ -112,6 +115,7 @@ function writeIosWidgetFields(snapshot: WidgetProfileSnapshot) {
   iosWidgetStorage.set(IOS_WIDGET_KEYS.coinBackIcon, snapshot.coinBackIcon);
   iosWidgetStorage.set(IOS_WIDGET_KEYS.isPremium, snapshot.isPremium ? 1 : 0);
   iosWidgetStorage.set(IOS_WIDGET_KEYS.personalQuote, snapshot.personalQuote);
+  iosWidgetStorage.set(IOS_WIDGET_KEYS.avatarUrl, snapshot.avatarUrl);
   iosWidgetStorage.set(IOS_WIDGET_KEYS.ready, 1);
 }
 
