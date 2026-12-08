@@ -2,6 +2,7 @@ import React, { useCallback, useState } from "react";
 import { Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
+import { usePremium } from "@/context/PremiumContext";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { supabase } from "@/lib/supabase";
@@ -16,12 +17,12 @@ const PERKS = [
 ] as const;
 
 export default function Premium() {
-  const { profile, refreshProfile } = useAuth();
+  const { refreshProfile } = useAuth();
+  const { isPremium, isPreview, previewTier, setPreviewTier } = usePremium();
   const colors = useColors();
   const { t } = useTranslation();
   const [plan, setPlan] = useState<"monthly" | "yearly">("yearly");
   const [loading, setLoading] = useState(false);
-  const isPremium = !!profile?.is_premium;
 
   // Stripe returns to v1ce://premium. Refresh whenever this route regains focus
   // so webhook-applied entitlement changes appear without restarting the app.
@@ -33,6 +34,11 @@ export default function Premium() {
 
   const checkout = async () => {
     if (isPremium || loading) return;
+    if (isPreview) {
+      setPreviewTier("premium");
+      Alert.alert("Preview complete", "Premium preview is unlocked for this session. No payment or account change was made.");
+      return;
+    }
     setLoading(true);
     const { data, error } = await supabase.functions.invoke("create-checkout", {
       body: { plan, successUrl: "v1ce://premium?success=1", cancelUrl: "v1ce://premium" },
@@ -49,6 +55,16 @@ export default function Premium() {
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container}>
       <Text style={[styles.title, { color: colors.foreground }]}>{t("premium.title")}</Text>
       <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>{t("premium.subtitle")}</Text>
+      {__DEV__ ? (
+        <View style={{ marginTop: 20, gap: 10 }}>
+          <Text style={{ color: colors.foreground }}>Test tier flow — session only. Free/Premium previews never charge.</Text>
+          {(["account", "free", "premium"] as const).map(tier => (
+            <TouchableOpacity key={tier} onPress={() => setPreviewTier(tier)} accessibilityRole="button" accessibilityState={{ selected: previewTier === tier }} style={[styles.plan, { borderColor: colors.foreground }]}>
+              <Text style={{ color: colors.foreground }}>{previewTier === tier ? "Selected: " : ""}{tier === "account" ? "Actual account" : tier === "free" ? "Free preview" : "Premium preview"}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : null}
       {isPremium ? (
         <View style={[styles.badge, { borderColor: colors.gold, backgroundColor: colors.gold }]}>
           <Text style={{ color: colors.goldForeground, fontFamily: fonts.black, letterSpacing: 2 }}>{t("premium.youre")}</Text>

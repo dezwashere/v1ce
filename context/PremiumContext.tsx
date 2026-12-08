@@ -1,15 +1,31 @@
-import React, { createContext, useContext, useMemo, type ReactNode } from "react";
+import React, { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/context/AuthContext";
 
-type PremiumContextValue = { isPremium:boolean; unlockPremium:()=>void };
-const PremiumContext=createContext<PremiumContextValue|null>(null);
+export type PreviewTier = "account" | "free" | "premium";
+type PremiumContextValue = {
+  isPremium: boolean;
+  previewTier: PreviewTier;
+  setPreviewTier: (tier: PreviewTier) => void;
+  isPreview: boolean;
+};
+const PremiumContext = createContext<PremiumContextValue | null>(null);
 
-const PREVIEW_UNLOCK_ALL = false;
-
-export function PremiumProvider({children}:{children:ReactNode}){
-  const {profile,setProfile}=useAuth();
-  const isPremium=PREVIEW_UNLOCK_ALL || !!profile?.is_premium;
-  const value=useMemo(()=>({isPremium,unlockPremium:()=>{if(profile)setProfile({...profile,is_premium:true});}}),[isPremium,profile,setProfile]);
+export function PremiumProvider({ children }: { children: ReactNode }) {
+  const { user, profile } = useAuth();
+  const [preview, setPreview] = useState<{ userId: string | null; tier: PreviewTier }>({ userId: null, tier: "account" });
+  const previewTier = __DEV__ && preview.userId === (user?.id || null) ? preview.tier : "account";
+  const isPreview = previewTier !== "account";
+  const isPremium = isPreview ? previewTier === "premium" : !!profile?.is_premium;
+  const value = useMemo(() => ({
+    isPremium, isPreview, previewTier,
+    setPreviewTier: (tier: PreviewTier) => {
+      if (__DEV__) setPreview({ userId: user?.id || null, tier });
+    },
+  }), [isPremium, isPreview, previewTier, user?.id]);
   return <PremiumContext.Provider value={value}>{children}</PremiumContext.Provider>;
 }
-export function usePremium(){const ctx=useContext(PremiumContext);if(!ctx)throw new Error("usePremium must be used within PremiumProvider");return ctx;}
+export function usePremium() {
+  const ctx = useContext(PremiumContext);
+  if (!ctx) throw new Error("usePremium must be used within PremiumProvider");
+  return ctx;
+}

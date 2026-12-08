@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import React, { createContext, useContext, useCallback, useMemo, useState, type ReactNode } from "react";
 
 type CoinData = {
   days: number;
@@ -15,13 +15,14 @@ const CoinContext = createContext<CoinContextValue | null>(null);
 
 export function CoinProvider({ children }: { children: ReactNode }) {
   const [coinData, setCoinData] = useState<CoinData>({ days: 0, color: "#F5D680", displayName: "" });
-  const value = useMemo(
-    () => ({
-      coinData,
-      updateCoinData: (updates: Partial<CoinData>) => setCoinData((prev) => ({ ...prev, ...updates })),
-    }),
-    [coinData]
-  );
+  const updateCoinData = useCallback((updates: Partial<CoinData>) => {
+    setCoinData(prev => {
+      const next = { ...prev, ...updates };
+      return next.days === prev.days && next.color === prev.color && next.displayName === prev.displayName
+        ? prev : next;
+    });
+  }, []);
+  const value = useMemo(() => ({ coinData, updateCoinData }), [coinData, updateCoinData]);
   return <CoinContext.Provider value={value}>{children}</CoinContext.Provider>;
 }
 

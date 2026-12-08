@@ -7,16 +7,19 @@ import { supabase, TABLES, type BlockedUser, type FriendConnection } from "@/lib
 import { useColors } from "@/hooks/useColors";
 import { fonts } from "@/constants/typography";
 import { useTranslation } from "@/lib/i18n";
-import { friendConnectionsWithAvatars } from "@/lib/friendAvatars";
 import FriendAvatar from "@/components/lounge/FriendAvatar";
 import CoinPreview from "@/components/lounge/CoinPreview";
 import { writeWidgetFriends } from "@/lib/widgetCache";
+import { useRouter } from "expo-router";
 
 export default function Friends() {
   const { user } = useAuth();
+  const router = useRouter();
   const colors = useColors();
   const { t } = useTranslation();
   const [email, setEmail] = useState("");
+  const [invitePlatform, setInvitePlatform] = useState<"iPhone" | "Android">("iPhone");
+  const [inviteStep, setInviteStep] = useState<"code" | "received" | "accepted">("code");
   const [previewFriend, setPreviewFriend] = useState<FriendConnection | null>(null);
   const [friends, setFriends] = useState<FriendConnection[]>([]);
   const [widgetFriendIds, setWidgetFriendIds] = useState<string[]>([]);
@@ -31,7 +34,7 @@ export default function Friends() {
   const load = async () => {
     if (!user?.id) return;
     const [{ data, error }, { data: blocks, error: blockError }] = await Promise.all([
-      friendConnectionsWithAvatars(),
+      supabase.rpc("get_my_friend_connections"),
       supabase.from(TABLES.BlockedUser).select("*").eq("blocker_id", user.id),
     ]);
     if (error) Alert.alert("V1CE", error.message);
@@ -74,7 +77,7 @@ export default function Friends() {
       const friend = accepted.find((f) => f.id === id);
       if (!friend) return [];
       const isRequester = friend.requester_id === user?.id;
-      return [{ id, name: isRequester ? (friend.recipient_name || "Friend") : (friend.requester_name || "Friend"), avatar: (isRequester ? friend.recipient_avatar : friend.requester_avatar) || "", avatarSeed: isRequester ? friend.recipient_avatar_seed : friend.requester_avatar_seed }];
+      return [{ id, name: isRequester ? (friend.recipient_name || "Friend") : (friend.requester_name || "Friend"), avatar: (isRequester ? friend.recipient_avatar : friend.requester_avatar) || "" }];
     });
     const userIds = selected.map((friend) => { const connection = accepted.find((f) => f.id === friend.id); return connection?.requester_id === user?.id ? connection?.recipient_id : connection?.requester_id; });
     const validUserIds = userIds.filter((id): id is string => !!id);
@@ -118,32 +121,14 @@ export default function Friends() {
     }
   };
 
-  const send = async () => {
-    if (!user?.id || !email.trim()) return;
-    const target = email.trim().toLowerCase();
-    const { data: targetProfile, error: lookupError } = await supabase.rpc("find_profile_by_email", { target_email: target });
-    if (lookupError) return Alert.alert("V1CE", lookupError.message);
-    if (!targetProfile?.length) return Alert.alert("V1CE", "No V1CE profile found for that email.");
-    const targetId = targetProfile[0].id;
-    if (targetId === user.id) return Alert.alert("V1CE", "You can't add yourself.");
-    const { error } = await supabase.from(TABLES.FriendConnection).insert({
-      requester_id: user.id,
-      recipient_id: targetId,
-      requester_email: user.email,
-      recipient_email: target,
-      requester_name: "",
-      recipient_name: "",
-      status: "pending",
-    });
-    if (error) Alert.alert("V1CE", error.message);
-    else {
-      setEmail("");
-      Alert.alert("V1CE", "Friend request sent!");
-      load();
-    }
+  // This screen belongs to the isolated Test app. Walk through requests locally;
+  // never turn a preview tap into a real lookup, invitation or friendship write.
+  const send = () => {
+    if (!email.trim()) return Alert.alert("Invite preview", "Enter an example email to preview a request.");
+    setInviteStep("received");
   };
 
-  const action = async (id: string, status: "accepted" | "rejected") => {
+  const action = async (id: string, status: "accepted" | "declined") => {
     const { error } = await supabase.from(TABLES.FriendConnection).update({ status }).eq("id", id);
     if (error) Alert.alert("V1CE", error.message);
     load();
@@ -187,28 +172,43 @@ export default function Friends() {
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <Text style={[styles.title, { color: colors.foreground }]}>{t("friends.manageFriends")}</Text>
+      <TouchableOpacity onPress={() => router.back()} style={styles.back}><Text style={[styles.backText, { color: colors.foreground }]}>‹ LOUNGE</Text></TouchableOpacity>
+      <Text style={[styles.title, { color: colors.foreground }]}>MANAGE FRIENDS</Text>
       <Text style={[styles.sub, { color: colors.mutedForeground }]}>{t("friends.yourFriends")}</Text>
       <View style={[styles.rule, { backgroundColor: colors.foreground }]} />
 
-      <Text style={[styles.heading, { color: colors.foreground }]}>{t("friends.sendRequest")}</Text>
+      <Text style={[styles.heading, { color: colors.foreground }]}>INVITE A FRIEND · PREVIEW</Text>
+      <Text style={[styles.inviteHelp, { color: colors.mutedForeground }]}>Try the invite flow on either phone. This walkthrough stays here: no link is active and nothing is sent.</Text>
+      <View style={styles.platforms}>
+        {(["iPhone", "Android"] as const).map(platform => <TouchableOpacity key={platform} accessibilityRole="radio" accessibilityState={{ checked: invitePlatform === platform }} onPress={() => { setInvitePlatform(platform); setInviteStep("code"); }} style={[styles.platform, { borderColor: colors.foreground, backgroundColor: invitePlatform === platform ? colors.foreground : colors.background }]}><Text style={[styles.previewButtonText, { color: invitePlatform === platform ? colors.background : colors.foreground }]}>{platform}</Text></TouchableOpacity>)}
+      </View>
+      <View style={[styles.invitePanel, { borderColor: colors.border }]}>
+        {inviteStep === "code" ? <>
+          <Text style={[styles.heading, { color: colors.foreground }]}>1 · YOUR EXAMPLE INVITE</Text>
+          <Text selectable style={[styles.inviteCode, { color: colors.foreground }]}>V1CE-DEMO</Text>
+          <Text selectable style={[styles.inviteHelp, { color: colors.mutedForeground }]}>https://v1ce.invalid/invite/V1CE-DEMO</Text>
+          <Text style={[styles.inviteHelp, { color: colors.mutedForeground }]}>A friend on {invitePlatform} would open an invite link or enter a code, then review the request before accepting.</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setInviteStep("received")} style={[styles.previewButton, { backgroundColor: colors.foreground }]}><Text style={[styles.previewButtonText, { color: colors.background }]}>PREVIEW FRIEND’S VIEW</Text></TouchableOpacity>
+        </> : inviteStep === "received" ? <>
+          <Text style={[styles.heading, { color: colors.foreground }]}>2 · FRIEND’S VIEW · {invitePlatform.toUpperCase()}</Text>
+          <Text style={[styles.inviteHelp, { color: colors.foreground }]}>DESIGN TEST would like to connect with you on V1CE.</Text>
+          <Text style={[styles.inviteHelp, { color: colors.mutedForeground }]}>Accepting an invitation would add a friend. Your three pinned portraits remain your separate choice.</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setInviteStep("accepted")} style={[styles.previewButton, { backgroundColor: colors.foreground }]}><Text style={[styles.previewButtonText, { color: colors.background }]}>ACCEPT IN PREVIEW</Text></TouchableOpacity>
+        </> : <>
+          <Text accessibilityRole="alert" style={[styles.heading, { color: colors.foreground }]}>3 · PREVIEW COMPLETE</Text>
+          <Text style={[styles.inviteHelp, { color: colors.mutedForeground }]}>You reached the connected state. No real friend was added, and your existing pins are unchanged.</Text>
+        </>}
+        {inviteStep !== "code" ? <TouchableOpacity accessibilityRole="button" onPress={() => { setInviteStep("code"); setEmail(""); }} style={styles.restart}><Text style={[styles.previewButtonText, { color: colors.foreground }]}>START AGAIN</Text></TouchableOpacity> : null}
+      </View>
+      <Text style={[styles.heading, { color: colors.foreground, marginTop: 20 }]}>OR PREVIEW AN EMAIL REQUEST</Text>
       <View style={styles.row}>
         <View style={[styles.inputWrap, { borderColor: colors.foreground }]}>
           <Feather name="mail" size={18} color={colors.foreground} style={{ marginRight: 8 }} />
-          <TextInput
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            placeholder={t("friends.enterEmail")}
-            placeholderTextColor={colors.mutedForeground}
-            style={[styles.input, { color: colors.foreground }]}
-          />
+          <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="friend@example.invalid" placeholderTextColor={colors.mutedForeground} style={[styles.input, { color: colors.foreground }]} />
         </View>
-        <TouchableOpacity onPress={send} style={styles.send}>
-          <Feather name="send" size={18} color="#FFFFFF" />
-        </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Preview email request locally" onPress={send} style={[styles.send, { backgroundColor: colors.foreground }]}><Feather name="arrow-right" size={18} color={colors.background} /></TouchableOpacity>
       </View>
+      <Text style={[styles.inviteHelp, { color: colors.mutedForeground }]}>Example only · email lookup and real invitations are not connected in this preview.</Text>
       <View style={[styles.rule, { backgroundColor: colors.foreground }]} />
 
       <Text style={[styles.heading, { color: colors.foreground }]}>{t("friends.incoming")}</Text>
@@ -222,7 +222,7 @@ export default function Friends() {
               <TouchableOpacity onPress={() => action(f.id, "accepted")}>
                 <Text style={{ color: colors.foreground, fontFamily: fonts.extraBold }}>{t("friends.accept")}</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => action(f.id, "rejected")}>
+              <TouchableOpacity onPress={() => action(f.id, "declined")}>
                 <Text style={{ color: colors.mutedForeground }}>{t("friends.reject")}</Text>
               </TouchableOpacity>
             </View>
@@ -256,7 +256,7 @@ export default function Friends() {
             const photo = (f.requester_id === user?.id ? f.recipient_avatar : f.requester_avatar) || "";
             return (
               <View key={f.id} style={[styles.friendTile, { borderColor: colors.border }]}>
-                <TouchableOpacity onPress={() => setPreviewFriend(f)} accessibilityRole="button" accessibilityLabel={`View ${name} profile`}><FriendAvatar seed={(f.requester_id === user?.id ? f.recipient_avatar_seed : f.requester_avatar_seed) || name} uri={photo} size={58} /></TouchableOpacity>
+                <TouchableOpacity onPress={() => setPreviewFriend(f)} accessibilityRole="button" accessibilityLabel={`View ${name} profile`}><FriendAvatar seed={name} uri={photo} size={58} /></TouchableOpacity>
                 <TouchableOpacity disabled={!widgetSelectionLoaded} onPress={() => void toggleWidgetFriend(f.id)} accessibilityRole="checkbox" accessibilityState={{ checked: widgetFriendIds.includes(f.id), disabled: !widgetSelectionLoaded }}>
                   <Text style={[styles.friendTileStatus, { color: colors.foreground }]}>{widgetFriendIds.includes(f.id) ? "Selected for widget" : "Add to widget"}</Text>
                 </TouchableOpacity>
@@ -274,7 +274,7 @@ export default function Friends() {
         </View>
       )}
 
-      <CoinPreview avatar={previewFriend ? ((previewFriend.requester_id === user?.id ? previewFriend.recipient_avatar : previewFriend.requester_avatar) || "") : ""} visible={!!previewFriend} onClose={() => setPreviewFriend(null)} name={previewFriend ? friendName(previewFriend) : ""} days={0} showDays={false} showCoinPlaceholder={false} avatarSeed={previewFriend ? ((previewFriend.requester_id === user?.id ? previewFriend.recipient_avatar_seed : previewFriend.requester_avatar_seed) || friendName(previewFriend)) : ""} showCoin={false} />
+      <CoinPreview visible={!!previewFriend} onClose={() => setPreviewFriend(null)} name={previewFriend ? friendName(previewFriend) : ""} days={0} showDays={false} showCoinPlaceholder={false} avatarSeed={previewFriend ? friendName(previewFriend) : ""} showCoin={false} />
       {blocked.length > 0 ? (
         <>
           <Text style={[styles.heading, { color: colors.foreground, marginTop: 28 }]}>{t("friends.blockedUsers")}</Text>
@@ -293,7 +293,17 @@ export default function Friends() {
 }
 
 const styles = StyleSheet.create({
+  inviteHelp: { fontFamily: fonts.body, fontSize: 13, lineHeight: 20, marginBottom: 12 },
+  platforms: { flexDirection: "row", gap: 12, marginBottom: 16 },
+  platform: { flex: 1, borderWidth: 1, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  invitePanel: { borderWidth: 1, padding: 16 },
+  inviteCode: { fontFamily: fonts.black, fontSize: 24, marginBottom: 8 },
+  previewButton: { minHeight: 48, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 },
+  previewButtonText: { fontFamily: fonts.black, fontSize: 12, letterSpacing: 0.5 },
+  restart: { minHeight: 44, justifyContent: "center", alignItems: "center", marginTop: 8 },
   page: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 48 },
+  back: { alignSelf: "flex-start", paddingVertical: 6, marginBottom: 6 },
+  backText: { fontFamily: fonts.black, fontSize: 13, letterSpacing: 1 },
   title: { fontSize: 56, lineHeight: 68, paddingTop: 4, fontFamily: fonts.display },
   sub: { fontSize: 15, lineHeight: 22, fontFamily: fonts.body, marginTop: 12 },
   rule: { height: 2, marginVertical: 22 },

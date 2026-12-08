@@ -2,18 +2,14 @@ const {withDangerousMod}=require("expo/config-plugins");
 const fs=require("fs"),path=require("path"),https=require("https");
 
 const expoFonts=[
- ["@expo-google-fonts/vt323","VT323.ttf","400Regular"],
- ["@expo-google-fonts/im-fell-english-sc","IMFellEnglishSC.ttf","400Regular"],
- ["@expo-google-fonts/slackey","Slackey.ttf","400Regular"],
- ["@expo-google-fonts/josefin-sans","JosefinSans.ttf","700Bold"],
- ["@expo-google-fonts/varela-round","VarelaRound.ttf","400Regular"],
- ["@expo-google-fonts/walter-turncoat","WalterTurncoat.ttf","400Regular"],
  ["@expo-google-fonts/cinzel","Cinzel.ttf","700Bold"],
  ["@expo-google-fonts/poppins","Poppins.ttf","700Bold"],
  ["@expo-google-fonts/space-mono","SpaceMono.ttf","700Bold"],
  ["@expo-google-fonts/fredoka","Fredoka.ttf","400Regular"],
+ ["@expo-google-fonts/ibm-plex-serif","IBMPlexSerif.ttf","700Bold"],
  ["@expo-google-fonts/dm-sans","DMSans.ttf","700Bold"],
  ["@expo-google-fonts/courier-prime","CourierPrime.ttf","700Bold"],
+ ["@expo-google-fonts/bodoni-moda","BodoniModa.ttf","700Bold"],
  ["@expo-google-fonts/syne","Syne.ttf","700Bold"],
  ["@expo-google-fonts/pacifico","Pacifico.ttf","400Regular"],
  ["@expo-google-fonts/bebas-neue","BebasNeue.ttf","400Regular"],
@@ -21,12 +17,18 @@ const expoFonts=[
  ["@expo-google-fonts/roboto-mono","RobotoMono.ttf","700Bold"],
  ["@expo-google-fonts/oswald","Oswald.ttf","600SemiBold"],
  ["@expo-google-fonts/raleway","Raleway.ttf","700Bold"],
+ ["@expo-google-fonts/fraunces","Fraunces.ttf","700Bold"],
  ["@expo-google-fonts/caveat","Caveat.ttf","400Regular"],
  ["@expo-google-fonts/dynapuff","DynaPuff.ttf","600SemiBold"]
 ];
 
 const localFonts=[
- ["assets/fonts/BigShouldersStencilDisplay-Regular.ttf","BigShouldersStencilDisplay-Regular.ttf"]
+ ["modules/v1ce-coin-renderer/ios/Assets/CoinFonts/Roboto-Bold.ttf","Roboto-Bold.ttf"],
+ ["modules/v1ce-coin-renderer/ios/Assets/CoinFonts/Inter-Bold.ttf","Inter-Bold.ttf"],
+ ["modules/v1ce-coin-renderer/ios/Assets/CoinFonts/SpaceMono-Bold.ttf","SpaceMono-Bold.ttf"],
+ ["modules/v1ce-coin-renderer/ios/Assets/CoinFonts/Redaction35-Regular.ttf","Redaction35-Regular.ttf"],
+ ["modules/v1ce-coin-renderer/ios/Assets/CoinFonts/GrenzeGotisch-SemiBold.ttf","GrenzeGotisch-SemiBold.ttf"],
+ ["modules/v1ce-coin-renderer/ios/Assets/CoinFonts/BlackOpsOne-Regular.ttf","BlackOpsOne-Regular.ttf"]
 ];
 
 const remoteFonts=[];

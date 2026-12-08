@@ -162,7 +162,9 @@ export default function Onboarding() {
     }
 
     await AsyncStorage.setItem("v1ce_email", storedEmail);
-    const payload = { ...defaultProfileFields, ...values, id: authUserId, email: storedEmail };
+    // Entitlements and balances belong to the server, including on repeated onboarding.
+    const { is_premium, coin_balance, gifted_count, ...editableDefaults } = defaultProfileFields;
+    const payload = { ...editableDefaults, ...values, id: authUserId, email: storedEmail };
     const { data, error } = await supabase.from(TABLES.SobrietyProfile).upsert(payload).select().single();
     if (error) {
       Alert.alert("Error", error.message || "Could not save profile. Please try again.");
@@ -184,7 +186,7 @@ export default function Onboarding() {
 
     await persistProfile(
       {
-        display_name: name.trim(),
+        display_name: name.trim().slice(0, 20),
         sobriety_date: date,
         substances: substances.flatMap((s) => s === "Other" && otherDoc.trim() ? [otherDoc.trim()] : [s]),
         email: storedEmail,

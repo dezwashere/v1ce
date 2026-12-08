@@ -1,4 +1,5 @@
-import { NUMBER_STYLES, normalizeNumberStyle, resolveCoinColor } from "../constants/coin";
+import { resolveCoinColor } from "../constants/coin";
+import { COIN_FONT_STYLES, DEFAULT_COIN_FONT, normalizeCoinFont, type CoinFontKey } from "../constants/coinFonts";
 import { backgroundArtwork, iconArtwork, type Art } from "./coinArtwork";
 
 export type Point = { x: number; y: number };
@@ -63,10 +64,13 @@ export function normalizeLayout(value: unknown): CoinTextLayout {
   }
   return result;
 }
-export const FONT_NAMES: Record<string, { app: string; native: string }> = {
-  vt323: { app: "VT323_400Regular", native: "VT323-Regular" }, im_fell_english_sc: { app: "IMFellEnglishSC_400Regular", native: "IMFellEnglishSC-Regular" },
-  slackey: { app: "Slackey_400Regular", native: "Slackey-Regular" }, josefin_sans: { app: "JosefinSans_700Bold", native: "JosefinSans-Bold" },
-  varela_round: { app: "VarelaRound_400Regular", native: "VarelaRound-Regular" }, walter_turncoat: { app: "WalterTurncoat_400Regular", native: "WalterTurncoat-Regular" },
+const NATIVE_FONT_NAMES: Record<CoinFontKey, string> = {
+  roboto: "Roboto-Bold",
+  inter: "Inter-Bold",
+  monospace: "SpaceMono-Bold",
+  redaction_35: "Redaction35-Regular",
+  unifrakturmaguntia: "GrenzeGotisch-SemiBold",
+  black_ops_one: "BlackOpsOne-Regular",
 };
 export type TextBox = { id: TextId; text: string; x: number; y: number; width: number; height: number; fontSize: number; lines?: number };
 export type CoinDesign = {
@@ -124,7 +128,10 @@ function safeRectangle(polygon: Point[]) {
 }
 export function buildCoinDesign(input: CoinInput): CoinDesign {
   const palette = resolveCoinColor(input.color), polygon = shapePolygon(input.shape, input.customShapePath);
-  const border = hex(input.borderColor, palette.border), fontKey = normalizeNumberStyle(input.numberStyle);
+  const border = hex(input.borderColor, palette.border);
+  const normalizedFontKey = normalizeCoinFont(input.numberStyle);
+  const fontKey = Object.prototype.hasOwnProperty.call(NATIVE_FONT_NAMES, normalizedFontKey) ? normalizedFontKey : DEFAULT_COIN_FONT;
+  const fontStyle = COIN_FONT_STYLES[fontKey];
   const rim: Point[][] = [];
   // Sample the perimeter uniformly, then form alternating radial inset panels.
   const lengths = polygon.map((p, i) => Math.hypot(p.x - polygon[(i + 1) % polygon.length].x, p.y - polygon[(i + 1) % polygon.length].y));
@@ -148,7 +155,7 @@ export function buildCoinDesign(input: CoinInput): CoinDesign {
       ["brand", "V1CE", .06, .8, .08, .065], ["value", "$value", face === "back" ? .29 : .35, .96, face === "back" ? .30 : .36, .30],
       ["unit", "$unit", face === "back" ? .49 : .60, .96, .08, .065], ["motto", (input.motto || "FREE FROM").slice(0, 20).toUpperCase(), face === "back" ? .69 : .81, .98, .28, .11],
     ];
-    if (face === "back" && input.displayName) defaults.push(["name", input.displayName.slice(0, 20).toUpperCase(), .88, .96, .06, .05]);
+    if (input.displayName) defaults.push(["name", input.displayName.slice(0, 20).toUpperCase(), face === "back" ? .88 : .70, .96, .06, .05]);
     return defaults.filter(([id]) => !(id === "brand" && input.isPremium)).map(([id, text, y, width, height, fontSize]) => {
       const saved = layout[face][id];
       const box: TextBox = { id, text, x: saved?.x ?? safe.x, y: saved?.y ?? safe.y + (y-.5)*safe.height,
@@ -162,8 +169,8 @@ export function buildCoinDesign(input: CoinInput): CoinDesign {
   const backArt = iconArtwork(input.backIcon || "none", text).map(a => ({ ...a, width: a.width * iconBox.width / 24, points: a.points.map(p => ({ x: iconBox.x + (p.x / 24 - .5) * iconBox.width, y: iconBox.y + (p.y / 24 - .5) * iconBox.height })) }));
   return { version: 2, polygon, rim, face: palette.bg, rimPrimary: border, rimSecondary: mixColor(palette.bg, "#ffffff", .32),
     shadow: mixColor(palette.bg, "#000000", .42), highlight: mixColor(palette.bg, "#ffffff", .55), text: hex(input.numberColor, palette.text),
-    showBorder: input.showBorder ?? true, fontKey, appFont: FONT_NAMES[fontKey].app, nativeFont: FONT_NAMES[fontKey].native,
-    tracking: NUMBER_STYLES[fontKey].letterSpacing, front: faceBoxes("front"), back: faceBoxes("back"),
+    showBorder: input.showBorder ?? true, fontKey, appFont: fontStyle.fontFamily, nativeFont: NATIVE_FONT_NAMES[fontKey],
+    tracking: fontStyle.letterSpacing, front: faceBoxes("front"), back: faceBoxes("back"),
     photo: input.coinPhoto || null, imageOnly: !!input.imageOnlyMode, background: input.background || "solid", backIcon: input.backIcon || "none",
     backgroundArt: compactArt(backgroundArtwork(input.background || "solid", palette.bg)), backArt: compactArt(backArt) };
 }

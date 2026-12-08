@@ -1,9 +1,9 @@
 /**
  * Normalizes URLs delivered by iOS/Android before Expo Router resolves them.
- * WidgetKit launches V1CE with v1ce://widget so we rewrite that stable native
- * intent to the actual Coin tab route. Keeping the widget URL independent of
- * the file-system route also lets us reorganize tabs without breaking widgets
- * already installed on a user's Home Screen.
+ * WidgetKit launches V1CE with v1ce://widget. That intent must always open
+ * Home. The separate v1ce://customize intent continues to open coin settings.
+ * Keeping stable native URLs independent of file-system routes lets us
+ * reorganize tabs without breaking widgets already installed on Home Screen.
  */
 export function redirectSystemPath({
   path,
@@ -18,7 +18,12 @@ export function redirectSystemPath({
       normalized === "widget" ||
       normalized === "/widget" ||
       normalized === "v1ce://widget" ||
-      normalized === "v1ce:///widget" ||
+      normalized === "v1ce:///widget"
+    ) {
+      return "/(tabs)";
+    }
+
+    if (
       normalized === "customize" ||
       normalized === "/customize" ||
       normalized === "v1ce://customize" ||
@@ -29,6 +34,6 @@ export function redirectSystemPath({
 
     return path;
   } catch {
-    return "/(tabs)/customize";
+    return "/(tabs)";
   }
 }

@@ -6,6 +6,11 @@ export type CoinRendererSnapshotRequest = {
   coinMotto: string;
   selections: string[];
   color: string;
+  borderColor?: string;
+  numberColor?: string;
+  showBorder?: boolean;
+  snapshotKey?: string;
+  widgetRevision?: string;
   numberStyle: string;
   showBack: boolean;
   width: number;
@@ -15,6 +20,9 @@ export type CoinRendererSnapshotRequest = {
 type NativeCoinRenderer = {
   renderSnapshot(request: string): string;
   clearSnapshots(): void;
+  pruneSnapshotRevisions?(keys: string): void;
+  supportsFriendSnapshots?(): boolean;
+  pruneFriendSnapshots?(keys: string): void;
 };
 
 export const V1CECoinRenderer = Platform.OS === "ios"

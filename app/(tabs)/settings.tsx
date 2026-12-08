@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
   Alert,
-  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,27 +8,22 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import * as ImagePicker from "expo-image-picker";
-import Constants from "expo-constants";
-import * as Updates from "expo-updates";
-import { requireOptionalNativeModule } from "expo-modules-core";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { usePremium } from "@/context/PremiumContext";
+import type { Session } from "@supabase/supabase-js";
 import { supabase, TABLES } from "@/lib/supabase";
 import { useColors } from "@/hooks/useColors";
 import { useTranslation } from "@/lib/i18n";
-import GifterBadge from "@/components/GifterBadge";
 import { fonts } from "@/constants/typography";
-import { normalizeShape, coinInputFromProfile } from "@/lib/coinDesign";
-import { normalizeNumberStyle } from "@/constants/coin";
 import { daysSince } from "@/constants/app";
 import { verifyWidgetSharedSnapshot, writeWidgetProfileSnapshot } from "@/lib/widgetCache";
 import SobrietyCoin from "@/components/coin/SobrietyCoin";
 import CoinBackDecoration, { COIN_BACK_ICONS, type CoinBackIconName } from "@/components/coin/CoinBackDecoration";
 import ShapePicker from "@/components/customize/ShapePicker";
 import ColorPicker from "@/components/customize/ColorPicker";
+import { COIN_FONT_KEYS, FREE_COIN_FONT_KEYS, normalizeCoinFont, COIN_FONT_STYLES } from "@/constants/coinFonts";
 import NumberStylePicker from "@/components/customize/NumberStylePicker";
 import RotatingTextSettings from "@/components/settings/RotatingTextSettings";
 import {
@@ -40,16 +34,17 @@ import {
   saveRotatingTextPrefs,
   type RotatingTextPrefs,
 } from "@/lib/rotatingTextPrefs";
-import { loadAudioPreferences, saveAudioPreferences } from "@/lib/audioPreferences";
-import { formatMilestoneDuration, type MilestoneDisplayFormat } from "@/lib/milestoneDuration";
 
-// Registration check only; this does not verify App Group access.
-const widgetStorageModuleAvailable = requireOptionalNativeModule("ExtensionStorage") !== null;
+function getSaveSessionKey(session: (Session & { session_id?: string }) | null) {
+  if (session?.session_id) return `id:${session.session_id}`;
+  if (session?.access_token) return `token:${session.access_token}`;
+  return null;
+}
 
-const ALL_SHAPES = ["star", "badge", "circle", "hexagon", "octagon", "shield", "diamond"] as const;
+const ALL_SHAPES = ["circle", "star", "hexagon", "octagon", "shield", "diamond"] as const;
 const FREE_SHAPES = ["circle"] as const;
-const ALL_FONTS = ["vt323", "im_fell_english_sc", "slackey", "josefin_sans", "varela_round", "walter_turncoat"] as const;
-const FREE_FONTS = ["walter_turncoat"] as const;
+const ALL_FONTS = COIN_FONT_KEYS;
+const FREE_FONTS = FREE_COIN_FONT_KEYS;
 const COIN_MESSAGE_MAX = 20;
 function randomItem<T>(items: readonly T[]): T {
   return items[Math.floor(Math.random() * items.length)];
@@ -193,29 +188,22 @@ function DropdownSection({
 
 export default function Settings() {
   const { t } = useTranslation();
-  const { profile, user, setProfile, signOut } = useAuth();
+  const { profile, user, setProfile, captureProfileIdentity, refreshProfile, signOut } = useAuth();
   const colors = useColors();
   const { toggleTheme, isDark } = useTheme();
   const { isPremium } = usePremium();
   const router = useRouter();
 
   const [name, setName] = useState(profile?.display_name || "");
-  const [birthday, setBirthday] = useState(profile?.birthday || "");
-  const [milestoneDisplayFormat, setMilestoneDisplayFormat] = useState<MilestoneDisplayFormat>(profile?.milestone_display_format || "automatic");
-  const [avatarUrl, setAvatarUrl] = useState(profile?.avatar_url || "");
-  const [uploading, setUploading] = useState(false);
-  const [savingProfile, setSavingProfile] = useState(false);
   const [savingCoin, setSavingCoin] = useState(false);
   const [widgetDiagnostic, setWidgetDiagnostic] = useState("");
-  const [musicEnabled, setMusicEnabled] = useState(true);
-  const [sfxEnabled, setSfxEnabled] = useState(true);
 
-  const [shape, setShape] = useState(normalizeShape(profile?.coin_shape));
+  const [shape, setShape] = useState(profile?.coin_shape || "circle");
   const [coinColor, setCoinColor] = useState(profile?.coin_color || "#F5D680");
   const [showBorder, setShowBorder] = useState(profile?.coin_show_border ?? true);
   const [borderColor, setBorderColor] = useState(profile?.coin_border_color || "");
   const [numberColor, setNumberColor] = useState(profile?.coin_number_color || "");
-  const [numberStyle, setNumberStyle] = useState(normalizeNumberStyle(profile?.number_style));
+  const [numberStyle, setNumberStyle] = useState<string>(normalizeCoinFont(profile?.number_style, isPremium));
   const [message, setMessage] = useState(profile?.coin_motto || "FREE FROM");
   const [backIcon, setBackIcon] = useState<CoinBackIconName>((profile?.coin_back_icon || "none") as CoinBackIconName);
   const [shapeOpen, setShapeOpen] = useState(false);
@@ -238,34 +226,14 @@ export default function Settings() {
   }, []);
 
   useEffect(() => {
-    void loadAudioPreferences().then((preferences) => {
-      setMusicEnabled(preferences.musicEnabled);
-      setSfxEnabled(preferences.sfxEnabled);
-    });
-  }, []);
-
-  const updateMusicPreference = (value: boolean) => {
-    setMusicEnabled(value);
-    void saveAudioPreferences({ musicEnabled: value });
-  };
-
-  const updateSfxPreference = (value: boolean) => {
-    setSfxEnabled(value);
-    void saveAudioPreferences({ sfxEnabled: value });
-  };
-
-  useEffect(() => {
     if (!profile) return;
     setName(profile.display_name || "");
-    setBirthday(profile.birthday || "");
-    setMilestoneDisplayFormat(profile.milestone_display_format || "automatic");
-    setAvatarUrl(profile.avatar_url || "");
-    setShape(normalizeShape(profile.coin_shape));
+    setShape(ALL_SHAPES.includes(profile.coin_shape as any) ? profile.coin_shape : "circle");
     setCoinColor(profile.coin_color || "#F5D680");
     setShowBorder(profile.coin_show_border ?? true);
     setBorderColor(profile.coin_border_color || "");
     setNumberColor(profile.coin_number_color || "");
-    setNumberStyle(normalizeNumberStyle(profile.number_style));
+    setNumberStyle(normalizeCoinFont(profile.number_style, isPremium));
     setMessage(profile.coin_motto || "FREE FROM");
     setBackIcon(COIN_BACK_ICONS.includes(profile.coin_back_icon as CoinBackIconName) ? profile.coin_back_icon as CoinBackIconName : "none");
   }, [profile]);
@@ -279,13 +247,6 @@ export default function Settings() {
     setChipWordPrefs(next);
     void saveRotatingTextPrefs(CUSTOMIZE_WORD_PREFS_KEY, next);
   };
-
-  const initials = (name.trim() || user?.email || "?")
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((value) => value[0])
-    .join("")
-    .toUpperCase();
 
   const randomizeCoin = () => {
     // Personal quotes and custom coin messages are user-authored content.
@@ -306,7 +267,8 @@ export default function Settings() {
   };
 
   const saveCoin = async () => {
-    if (!profile?.id || savingCoin) return;
+    if ((!profile?.id && !user?.id) || savingCoin) return;
+    const isCurrentProfileIdentity = captureProfileIdentity();
     setSavingCoin(true);
     const values = {
       coin_shape: shape,
@@ -314,80 +276,67 @@ export default function Settings() {
       coin_show_border: showBorder,
       coin_border_color: borderColor || "",
       coin_number_color: numberColor || "",
-      number_style: numberStyle,
+      number_style: normalizeCoinFont(numberStyle, isPremium),
       coin_motto: message.trim().slice(0, COIN_MESSAGE_MAX),
       coin_back_icon: backIcon,
-      coin_shape_path: shape === "drawn" ? profile.coin_shape_path : null,
+      coin_shape_path: null,
     };
+    // Profiles created by current onboarding use the auth id as `id`; older
+    // records may carry that same identity in `user_id`. Try the canonical
+    // key first, then the legacy key so a saved coin cannot silently vanish.
+    let unsubscribe: (() => void) | undefined;
     try {
-    let { data, error } = await supabase
-      .from(TABLES.SobrietyProfile)
-      .update(values)
-      .eq("id", profile.id)
-      .select()
-      .single();
-    if (error || !data) throw new Error("Coin could not be saved. Please try again.");
-    setProfile(data);
-    Alert.alert("V1CE", "Coin saved.");
-    } catch (error) { Alert.alert("V1CE", error instanceof Error ? error.message : "Could not save your coin."); }
-    finally { setSavingCoin(false); }
-  };
-
-  const pickAvatar = async () => {
-    if (!user?.id) return;
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) return Alert.alert("V1CE", "Photo access is required to choose a profile picture.");
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.85,
-    });
-    if (result.canceled || !result.assets[0]) return;
-    setUploading(true);
-    try {
-      const asset = result.assets[0];
-      const response = await fetch(asset.uri);
-      const body = await response.arrayBuffer();
-      const extension = (asset.fileName?.split(".").pop() || asset.mimeType?.split("/").pop() || "jpg").toLowerCase();
-      const path = `${user.id}/${Date.now()}.${extension}`;
-      const { error: uploadError } = await supabase.storage.from("avatars").upload(path, body, {
-        contentType: asset.mimeType || "image/jpeg",
-        upsert: false,
+      const { data: { session: initiatingSession }, error: sessionError } = await supabase.auth.getSession();
+      const initiatingSessionKey = getSaveSessionKey(initiatingSession);
+      if (sessionError || !initiatingSession || !initiatingSessionKey) return;
+      const matchesInitiatingSession = (currentSession: Session | null) =>
+        currentSession?.user.id === initiatingSession.user.id &&
+        currentSession.user.email === initiatingSession.user.email &&
+        getSaveSessionKey(currentSession) === initiatingSessionKey;
+      const snapshot = new AbortController();
+      // Observe transitions even in preview mode, where AuthProvider skips the listener.
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+        if (event === "SIGNED_OUT" || !matchesInitiatingSession(session)) snapshot.abort();
       });
-      if (uploadError) throw uploadError;
-      const { data } = supabase.storage.from("avatars").getPublicUrl(path);
-      const { data: updated, error } = await supabase
+      unsubscribe = () => subscription.unsubscribe();
+      const canPublish = () => !snapshot.signal.aborted && isCurrentProfileIdentity();
+      const isCurrentSession = async () => {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        return !error && matchesInitiatingSession(session);
+      };
+      let { data, error } = await supabase
         .from(TABLES.SobrietyProfile)
-        .update({ avatar_url: data.publicUrl })
-        .eq("id", user.id)
+        .update(values)
+        .eq("id", profile?.id || user?.id || "")
         .select()
-        .single();
-      if (error) throw error;
-      setAvatarUrl(data.publicUrl);
-      setProfile(updated);
+        .maybeSingle();
+      if (!data && !error && user?.id) {
+        ({ data, error } = await supabase
+          .from(TABLES.SobrietyProfile)
+          .update(values)
+          .eq("user_id", user.id)
+          .select()
+          .maybeSingle());
+      }
+      if (error) Alert.alert("V1CE", error.message);
+      else if (!data) Alert.alert("V1CE", "Your coin could not be found. Please sign in again and retry.");
+      else {
+        if (!(await isCurrentSession()) || !canPublish()) return;
+        const updated = data as typeof profile;
+        await writeWidgetProfileSnapshot(updated, snapshot.signal);
+        if (!(await isCurrentSession()) || !canPublish()) return;
+        setProfile(updated);
+        // Re-read once so the settings screen and widget snapshot reflect the
+        // persisted server value, not only the optimistic local state.
+        await refreshProfile();
+        Alert.alert("Coin saved", "Your coin was saved to this local preview. No real account or installed widget was changed.");
+      }
     } catch (error: any) {
-      Alert.alert("V1CE", error?.message || "Couldn't upload that photo.");
+      Alert.alert("V1CE", error?.message || "Could not save your coin. Please try again.");
     } finally {
-      setUploading(false);
+      unsubscribe?.();
+      setSavingCoin(false);
     }
-  };
-
-  const saveProfile = async () => {
-    if (!user?.id || savingProfile) return;
-    setSavingProfile(true);
-    let { data, error } = await supabase
-      .from(TABLES.SobrietyProfile)
-      .update({ display_name: name.trim(), birthday: birthday || null, milestone_display_format: milestoneDisplayFormat })
-      .eq("id", user.id)
-      .select()
-      .single();
-    if (error && ["PGRST204", "42703"].includes(error.code) && error.message.includes("milestone_display_format")) {
-      ({ data, error } = await supabase.from(TABLES.SobrietyProfile).update({ display_name: name.trim(), birthday: birthday || null }).eq("id", user.id).select().single());
-    }
-    if (error) Alert.alert("V1CE", error.message);
-    else setProfile(data);
-    setSavingProfile(false);
   };
 
   if (!profile) {
@@ -403,12 +352,13 @@ export default function Settings() {
       keyboardShouldPersistTaps="handled"
     >
       <Text style={[styles.title, { color: colors.foreground }]}>{t("settings.title")}</Text>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="My time display" onPress={() => router.push("/time-display")} style={{minHeight:48,marginHorizontal:20,justifyContent:"center",borderBottomWidth:1,borderColor:colors.border}}><Text style={{fontFamily:fonts.bodyBold,fontSize:15,color:colors.foreground}}>MY TIME DISPLAY →</Text></TouchableOpacity>
 
       <View style={[styles.section, { borderBottomColor: colors.border }]}>
         <View style={styles.preview}>
           <SobrietyCoin
-            {...coinInputFromProfile(profile)}
             days={days}
+            sobrietyDate={profile.sobriety_date || undefined}
             shape={shape}
             color={coinColor}
             numberStyle={numberStyle}
@@ -482,11 +432,11 @@ export default function Settings() {
 
         <DropdownSection
           label={t("settings.numberFont")}
-          summary={numberStyle.replace(/_/g, " ").toUpperCase()}
+          summary={COIN_FONT_STYLES[normalizeCoinFont(numberStyle, isPremium)].label.toUpperCase()}
           open={fontOpen}
           onToggle={() => setFontOpen((value) => !value)}
         >
-          <NumberStylePicker value={numberStyle} onChange={value => setNumberStyle(normalizeNumberStyle(value))} />
+          <NumberStylePicker value={numberStyle} onChange={setNumberStyle} />
         </DropdownSection>
 
         <Text style={[styles.controlTitle, { color: colors.foreground }]}>{t("settings.coinMessage")}</Text>
@@ -498,15 +448,6 @@ export default function Settings() {
           placeholderTextColor={colors.mutedForeground}
           style={[styles.input, { borderColor: colors.foreground, color: colors.foreground }]}
         />
-        <Text style={[styles.label, { color: colors.mutedForeground, marginTop: 18 }]}>DISPLAY MY TIME AS</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-          {(["automatic", "total_days", "years_months_days"] as MilestoneDisplayFormat[]).map((format) => (
-            <TouchableOpacity key={format} onPress={() => setMilestoneDisplayFormat(format)} style={{ borderWidth: 1, borderColor: colors.foreground, padding: 10, backgroundColor: milestoneDisplayFormat === format ? colors.foreground : colors.background }}>
-              <Text style={{ color: milestoneDisplayFormat === format ? colors.background : colors.foreground, fontFamily: fonts.bodyBold, fontSize: 11 }}>{format === "automatic" ? "AUTOMATIC" : format === "total_days" ? "TOTAL DAYS" : "YEARS, MONTHS, DAYS"}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        <Text style={[styles.helper, { color: colors.mutedForeground }]}>{formatMilestoneDuration(profile.sobriety_date, milestoneDisplayFormat)}</Text>
         <Text style={[styles.helper, { color: colors.mutedForeground, textAlign: "right" }]}>{message.length}/{COIN_MESSAGE_MAX}</Text>
         <Text style={[styles.controlTitle, { color: colors.foreground }]}>COIN BACK DECORATION</Text>
         <Text style={[styles.helper, { color: colors.mutedForeground }]}>Optional. Tap the coin to preview its back.</Text>
@@ -524,7 +465,8 @@ export default function Settings() {
             </TouchableOpacity>
           ))}
         </View>
-        <TouchableOpacity onPress={async()=>{const result=await verifyWidgetSharedSnapshot();setWidgetDiagnostic(result.ok?"WIDGET DATA VERIFIED":result.reason||"WIDGET DATA NOT VERIFIED");}} style={[styles.outline,{borderColor:colors.foreground,marginTop:12}]}><Text style={[styles.outlineText,{color:colors.foreground}]}>{t("settings.checkWidget")}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={()=>setWidgetDiagnostic("This Test app previews your coin above. The installed Home Screen widget is separate and is not updated by this preview.")} style={[styles.outline,{borderColor:colors.foreground,marginTop:12}]}><Text style={[styles.outlineText,{color:colors.foreground}]}>ABOUT THE WIDGET PREVIEW</Text></TouchableOpacity>
+        <TouchableOpacity onPress={()=>{void verifyWidgetSharedSnapshot().then((result)=>setWidgetDiagnostic(result.ok ? "WIDGET DATA VERIFIED · " + result.reason : "WIDGET DATA NOT VERIFIED · " + result.reason));}} style={[styles.outline,{borderColor:colors.foreground,marginTop:10}]}><Text style={[styles.outlineText,{color:colors.foreground}]}>VERIFY WIDGET DATA</Text></TouchableOpacity>
         {widgetDiagnostic?<Text style={[styles.helper,{color:colors.mutedForeground,textAlign:"center"}]}>{widgetDiagnostic}</Text>:null}
 
         <TouchableOpacity
@@ -559,55 +501,14 @@ export default function Settings() {
       </View>
 
       <View style={[styles.section, { borderBottomColor: colors.border }]}>
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{t("settings.profile")}</Text>
-        <View style={styles.avatarWrap}>
-          {avatarUrl ? (
-            <Image source={{ uri: avatarUrl }} style={styles.avatar} />
-          ) : (
-            <View style={[styles.avatar, styles.placeholder, { backgroundColor: colors.foreground }]}>
-              <Text style={{ color: colors.background, fontSize: 28, fontFamily: fonts.black }}>{initials}</Text>
-            </View>
-          )}
-          <View style={styles.badge}>
-            <GifterBadge giftedCount={profile?.gifted_count || 0} size="md" />
-          </View>
-          <TouchableOpacity disabled={uploading} onPress={pickAvatar}>
-            <Text style={[styles.avatarAction, { color: colors.foreground }]}>
-              {uploading ? t("profile.uploading") : avatarUrl ? t("settings.changePfp") : t("settings.addPfp")}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={[styles.label, { color: colors.mutedForeground }]}>{t("settings.displayName")}</Text>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          maxLength={20}
-          placeholder={t("settings.yourName")}
-          placeholderTextColor={colors.mutedForeground}
-          style={[styles.input, { borderColor: colors.foreground, color: colors.foreground }]}
-        />
-        <Text style={[styles.label, { color: colors.mutedForeground, marginTop: 18 }]}>{t("settings.birthday")}</Text>
-        <TextInput
-          value={birthday || ""}
-          onChangeText={setBirthday}
-          placeholder="YYYY-MM-DD"
-          placeholderTextColor={colors.mutedForeground}
-          style={[styles.input, { borderColor: colors.foreground, color: colors.foreground }]}
-        />
-        <TouchableOpacity onPress={saveProfile} disabled={savingProfile} style={[styles.outline, { borderColor: colors.foreground }]}>
-          <Text style={[styles.outlineText, { color: colors.foreground }]}>
-            {savingProfile ? t("profile.saving") : t("settings.saveProfile")}
-          </Text>
+        <TouchableOpacity accessibilityRole="button" onPress={() => router.push("/(tabs)/profile")} style={[styles.outline, {borderColor:colors.foreground}]}>
+          <Text style={[styles.outlineText,{color:colors.foreground}]}>EDIT PROFILE →</Text>
         </TouchableOpacity>
+        <Text style={[styles.helper,{color:colors.mutedForeground}]}>Your photo, quote, zodiac and shared profile are together on the Profile page.</Text>
       </View>
 
       <View style={[styles.section, { borderBottomColor: colors.border }]}>
         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{t("settings.app")}</Text>
-        <Text style={[styles.label, { color: colors.mutedForeground }]}>AUDIO</Text>
-        <Toggle value={musicEnabled} onPress={() => updateMusicPreference(!musicEnabled)} label={`MUSIC ${musicEnabled ? "ON" : "OFF"}`} />
-        <Toggle value={sfxEnabled} onPress={() => updateSfxPreference(!sfxEnabled)} label={`SOUND EFFECTS ${sfxEnabled ? "ON" : "OFF"}`} />
-        <Text style={[styles.helper, { color: colors.mutedForeground }]}>Sound-effect preference is saved for future cues; this release has no active sound-effect cues.</Text>
         <Text style={[styles.label, { color: colors.mutedForeground }]}>{t("settings.theme")}</Text>
         <TouchableOpacity onPress={toggleTheme} style={[styles.outline, { borderColor: colors.foreground }]}>
           <Text style={[styles.outlineText, { color: colors.foreground }]}>{isDark ? t("settings.dark") : t("settings.light")}</Text>
@@ -619,34 +520,6 @@ export default function Settings() {
         >
           <Text style={[styles.outlineText, { color: colors.foreground }]}>{t("settings.shareWidget")}</Text>
         </TouchableOpacity>
-      </View>
-
-      <View style={[styles.section, { borderBottomColor: colors.border }]}>
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>APP INFORMATION</Text>
-        <Text selectable style={[styles.helper, { color: colors.foreground }]}>
-          Version: {Constants.expoConfig?.version ?? "Unavailable"}
-        </Text>
-        <Text selectable style={[styles.helper, { color: colors.foreground }]}>
-          Native build: {Constants.nativeBuildVersion ?? Constants.platform?.ios?.buildNumber ?? "Unavailable"}
-        </Text>
-        <Text selectable style={[styles.helper, { color: colors.foreground }]}>
-          Widget storage module: {widgetStorageModuleAvailable ? "Available" : "Unavailable"}
-        </Text>
-        <Text selectable style={[styles.helper, { color: colors.foreground }]}>
-          Update channel: {Updates.channel || "Embedded/default"}
-        </Text>
-        <Text selectable style={[styles.helper, { color: colors.foreground }]}>
-          Update ID: {Updates.isEnabled ? Updates.updateId || "Embedded/no update ID" : "Updates unavailable"}
-        </Text>
-        <Text selectable style={[styles.helper, { color: colors.foreground }]}>
-          Runtime: {Updates.runtimeVersion || (typeof Constants.expoConfig?.runtimeVersion === "string" ? Constants.expoConfig.runtimeVersion : "Unavailable")}
-        </Text>
-        <Text selectable style={[styles.helper, { color: colors.foreground }]}>
-          JavaScript: {__DEV__ ? "Development client" : Updates.isEmbeddedLaunch ? "Embedded in native build" : "Downloaded OTA update"}
-        </Text>
-        <Text selectable style={[styles.helper, { color: colors.foreground }]}>
-          Source label: {Constants.expoConfig?.extra?.v1ceSourceLabel ?? "Not embedded"}
-        </Text>
       </View>
 
       <View style={styles.account}>
@@ -679,7 +552,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.display,
     letterSpacing: 1,
   },
-  section: { paddingHorizontal: 20, paddingVertical: 30, borderBottomWidth: 2 },
+  section: { paddingHorizontal: 20, paddingVertical: 18, borderBottomWidth: 2 },
   sectionTitle: { fontSize: 30, lineHeight: 38, fontFamily: fonts.display, letterSpacing: 1.5, marginBottom: 18 },
   preview: { alignItems: "center", paddingVertical: 8 },
   randomize: { minHeight: 52, borderWidth: 2, alignItems: "center", justifyContent: "center", marginTop: 18 },

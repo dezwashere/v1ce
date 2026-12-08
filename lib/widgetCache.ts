@@ -7,7 +7,9 @@ import { buildCoinDesign, coinInputFromProfile, normalizeShape, type CoinDesign 
 import { normalizeNumberStyle } from "../constants/coin";
 import { cacheWidgetPhoto } from "./widgetPhoto";
 import { V1CECoinRenderer } from "@/modules/v1ce-coin-renderer/src";
-import { formatMilestoneDuration } from "./milestoneDuration";
+import { formatMilestoneDuration, type MilestoneDisplayFormat } from "./milestoneDuration";
+import { formatProgress } from "./timeDisplay";
+import { daysSince } from "@/constants/app";
 
 export const V1CE_WIDGET_CACHE_KEY = "v1ce_widget_profile_v1";
 export const V1CE_WIDGET_DESIGN_KEY = "v1ce_widget_coin_design_v2";
@@ -15,6 +17,17 @@ export const V1CE_WIDGET_FRIENDS_KEY = "v1ce_widget_selected_friends";
 export type WidgetFriend = { id: string; name: string; avatar: string; avatarSeed?: string; photoFile?: string; sobrietyDate?: string | null };
 const V1CE_APP_GROUP = "group.app.v1ce";
 const iosWidgetStorage = new ExtensionStorage(V1CE_APP_GROUP);
+
+let ownerSnapshotSequence = 0;
+
+function createOwnerSnapshotGeneration(): string {
+  const timestamp = Math.abs(Date.now()).toString(16).slice(-12).padStart(12, "0");
+  ownerSnapshotSequence = (ownerSnapshotSequence + 1) % 0x10000;
+  const sequence = ownerSnapshotSequence.toString(16).padStart(4, "0");
+  const randomHigh = Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, "0");
+  const randomLow = Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, "0");
+  return `${timestamp}${sequence}${randomHigh}${randomLow}`;
+}
 
 const IOS_WIDGET_KEYS = {
   ready: "v1ce_widget_ready",
@@ -31,6 +44,8 @@ const IOS_WIDGET_KEYS = {
   coinBackIcon: "v1ce_widget_coin_back_icon",
   isPremium: "v1ce_widget_is_premium",
   personalQuote: "v1ce_widget_personal_quote",
+  defaultAvatarSeed: "v1ce_widget_default_avatar_seed",
+  avatarPhotoFile: "v1ce_widget_avatar_photo_file",
 } as const;
 
 export type WidgetProfileSnapshot = {
@@ -51,11 +66,18 @@ export type WidgetProfileSnapshot = {
   coinBackIcon: string;
   isPremium: boolean;
   personalQuote: string;
-  milestoneDisplayFormat?: import("./milestoneDuration").MilestoneDisplayFormat;
+  defaultAvatarSeed?: string;
+  avatarPhotoFile?: string;
+  ownerSnapshotGeneration?: string;
+  ownerSnapshotFaces?: ("front" | "back" | "large-back")[];
+  hideLargeBackMotto?: boolean;
+  milestoneDisplayFormat?: MilestoneDisplayFormat;
   substances: string[];
 };
 
-export function toWidgetProfileSnapshot(profile: SobrietyProfile): WidgetProfileSnapshot {
+export function toWidgetProfileSnapshot(
+  profile: SobrietyProfile & { milestone_display_format?: MilestoneDisplayFormat },
+): WidgetProfileSnapshot {
   return {
     coinDesign: buildCoinDesign(coinInputFromProfile(profile)),
     userId: profile.user_id || profile.id || "",
@@ -129,11 +151,19 @@ function writeIosWidgetFields(snapshot: WidgetProfileSnapshot) {
   iosWidgetStorage.set(IOS_WIDGET_KEYS.coinBackIcon, snapshot.coinBackIcon);
   iosWidgetStorage.set(IOS_WIDGET_KEYS.isPremium, snapshot.isPremium ? 1 : 0);
   iosWidgetStorage.set(IOS_WIDGET_KEYS.personalQuote, snapshot.personalQuote);
+  snapshot.defaultAvatarSeed
+    ? iosWidgetStorage.set(IOS_WIDGET_KEYS.defaultAvatarSeed, snapshot.defaultAvatarSeed)
+    : iosWidgetStorage.remove(IOS_WIDGET_KEYS.defaultAvatarSeed);
+  snapshot.avatarPhotoFile
+    ? iosWidgetStorage.set(IOS_WIDGET_KEYS.avatarPhotoFile, snapshot.avatarPhotoFile)
+    : iosWidgetStorage.remove(IOS_WIDGET_KEYS.avatarPhotoFile);
   iosWidgetStorage.set(IOS_WIDGET_KEYS.ready, 1);
 }
 
 let snapshotRevision = 0;
-export async function writeWidgetProfileSnapshot(profile: SobrietyProfile | null) {
+let publishedOwnerGeneration: string | undefined;
+export async function writeWidgetProfileSnapshot(profile: SobrietyProfile | null, signal?: AbortSignal) {
+  if (signal?.aborted) return;
   const revision = ++snapshotRevision;
   if (!profile?.sobriety_date) {
     await AsyncStorage.removeItem(V1CE_WIDGET_CACHE_KEY);
@@ -142,6 +172,8 @@ export async function writeWidgetProfileSnapshot(profile: SobrietyProfile | null
     if (Platform.OS === "ios") {
       try {
         clearIosWidgetFields();
+        publishedOwnerGeneration = undefined;
+        try { V1CECoinRenderer?.clearSnapshots(); } catch {}
         ExtensionStorage.reloadWidget();
       } catch {}
     } else {
@@ -151,44 +183,81 @@ export async function writeWidgetProfileSnapshot(profile: SobrietyProfile | null
   }
 
   const snapshotObject = toWidgetProfileSnapshot(profile);
+  if (Platform.OS === "ios") {
+    const normalizedMotto = (profile.coin_motto || "").trim().replace(/\s+/g, " ").toUpperCase();
+    snapshotObject.hideLargeBackMotto = !normalizedMotto || normalizedMotto === "FREE FROM";
+    snapshotObject.defaultAvatarSeed = profile.default_avatar_seed || undefined;
+    if (profile.avatar_url) {
+      try { snapshotObject.avatarPhotoFile = await cacheWidgetPhoto(`profile:${snapshotObject.userId}`, profile.avatar_url); }
+      catch { /* The widget can still use the bundled avatar. */ }
+    }
+  }
   if (Platform.OS === "ios" && snapshotObject.coinPhoto) {
     try { snapshotObject.coinDesign.photoFile = await cacheWidgetPhoto(snapshotObject.userId, snapshotObject.coinPhoto); }
     catch { /* Still publish current colors/text; widget explicitly shows that its photo needs refreshing. */ }
   }
-  if (revision !== snapshotRevision) return; // Discard a slow older photo request after an edit/sign-out.
-  const snapshot = JSON.stringify(snapshotObject);
-  await AsyncStorage.setItem(V1CE_WIDGET_CACHE_KEY, snapshot);
-  if (revision !== snapshotRevision) return;
-
+  if (revision !== snapshotRevision || signal?.aborted) return; // Discard a superseded or cancelled photo request.
   if (Platform.OS === "ios") {
     try {
-      // Keep the legacy JSON snapshot for backwards compatibility, but write
-      // native fields individually so WidgetKit does not depend on JSON decoding.
+      if (V1CECoinRenderer) {
+        const ownerSnapshotGeneration = createOwnerSnapshotGeneration();
+        const faces: NonNullable<WidgetProfileSnapshot["ownerSnapshotFaces"]> = [];
+        const { sobrietyDate, milestoneDisplayFormat } = snapshotObject;
+        const milestone = !milestoneDisplayFormat || milestoneDisplayFormat === "automatic"
+          ? formatProgress(daysSince(sobrietyDate), "auto", { startDate: sobrietyDate }).toUpperCase()
+          : formatMilestoneDuration(sobrietyDate, milestoneDisplayFormat);
+        const request = {
+          displayName: snapshotObject.displayName,
+          milestone,
+          coinMotto: snapshotObject.coinMotto,
+          selections: snapshotObject.substances.slice(0, 3),
+          color: snapshotObject.coinColor,
+          numberStyle: snapshotObject.numberStyle,
+          width: 1024,
+          height: 1024,
+        };
+        const renderer = V1CECoinRenderer;
+        for (const face of ["front", "back", "large-back"] as const) {
+          const largeBack = face === "large-back";
+          try {
+            const path = renderer.renderSnapshot(JSON.stringify({
+              ...request,
+              ownerSnapshotGeneration,
+              showBack: face !== "front",
+              hideDefaultFreeFrom: largeBack,
+              coinMotto: largeBack && snapshotObject.hideLargeBackMotto ? "" : request.coinMotto,
+            }));
+            if (path.endsWith(`/v1ce-coin-3d-${ownerSnapshotGeneration}-${face}.png`)) faces.push(face);
+          } catch { /* Missing faces fall back to the widget's own rendering. */ }
+        }
+        if (faces.length) {
+          snapshotObject.ownerSnapshotGeneration = ownerSnapshotGeneration;
+          snapshotObject.ownerSnapshotFaces = faces;
+        }
+      }
+    } catch { /* Publish profile details even when the renderer is unavailable. */ }
+  }
+
+  const snapshot = JSON.stringify(snapshotObject);
+  if (Platform.OS === "ios") {
+    try {
+      // Keep the legacy JSON snapshot and native scalar fields for older readers.
       iosWidgetStorage.set(V1CE_WIDGET_CACHE_KEY, snapshot);
       writeIosWidgetFields(snapshotObject);
       // One complete payload is the atomic source for the new widget renderer.
       iosWidgetStorage.set(V1CE_WIDGET_DESIGN_KEY, snapshot);
-      if (V1CECoinRenderer) {
-        const progress = snapshotObject.milestoneDisplayFormat
-          ? { value: formatMilestoneDuration(snapshotObject.sobrietyDate, snapshotObject.milestoneDisplayFormat), label: "" }
-          : getCoinDisplay(getDaysSober(snapshotObject.sobrietyDate));
-        for (const showBack of [false, true]) {
-          V1CECoinRenderer.renderSnapshot(JSON.stringify({
-            displayName: snapshotObject.displayName,
-            milestone: `${progress.value}${progress.label ? ` ${progress.label}` : ""}`,
-            coinMotto: snapshotObject.coinMotto,
-            selections: snapshotObject.substances.slice(0, 3),
-            color: snapshotObject.coinColor,
-            numberStyle: snapshotObject.numberStyle,
-            showBack,
-            width: 1024,
-            height: 1024,
-          }));
-        }
-      }
       ExtensionStorage.reloadWidget();
+      const generation = snapshotObject.ownerSnapshotGeneration;
+      if (generation) {
+        const previous = publishedOwnerGeneration;
+        publishedOwnerGeneration = generation;
+        V1CECoinRenderer?.pruneSnapshotRevisions?.(JSON.stringify(previous ? [generation, previous] : [generation]));
+      }
     } catch {}
+    await AsyncStorage.setItem(V1CE_WIDGET_CACHE_KEY, snapshot);
   } else {
+    await AsyncStorage.setItem(V1CE_WIDGET_CACHE_KEY, snapshot);
+    if (revision !== snapshotRevision || signal?.aborted) return;
     try { V1CEWidgetData.setSnapshot(snapshot); } catch {}
   }
 }

@@ -2,8 +2,9 @@ import { Feather } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { usePathname, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { Image, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import V1ceLogo from "./V1ceLogo";
 import { useTheme } from "@/context/ThemeContext";
 import { useColors } from "@/hooks/useColors";
 import { LANGUAGES, useTranslation } from "@/lib/i18n";
@@ -65,7 +66,7 @@ export default function AppChrome({ showNav = true }: { showNav?: boolean }) {
     <View style={{ backgroundColor: colors.background, paddingTop: insets.top }}>
       <View style={[styles.header, { borderBottomColor: colors.foreground }]}>
         <View style={[styles.logoWrap, { pointerEvents: "none" }]}>
-          <Image source={require("../../assets/images/v1ce-wordmark-approved.png")} style={styles.logo} resizeMode="contain" />
+          <V1ceLogo height={28} />
         </View>
         <View style={styles.left}>
           <TouchableOpacity onPress={toggleTheme} hitSlop={8} style={styles.iconBtn}>
@@ -138,7 +139,6 @@ export default function AppChrome({ showNav = true }: { showNav?: boolean }) {
 const styles = StyleSheet.create({
   header:{height:52,flexDirection:"row",alignItems:"center",paddingHorizontal:10,borderBottomWidth:2,zIndex:2},
   logoWrap:{position:"absolute",left:0,right:0,top:0,bottom:0,alignItems:"center",justifyContent:"center"},
-  logo:{height:28,width:112},
   left:{flexDirection:"row",alignItems:"center",gap:6,zIndex:3},
   right:{marginLeft:"auto",flexDirection:"row",alignItems:"center",zIndex:3},
   iconBtn:{padding:6,zIndex:3},

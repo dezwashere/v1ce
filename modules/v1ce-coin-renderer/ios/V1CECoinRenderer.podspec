@@ -14,7 +14,7 @@ Pod::Spec.new do |s|
   s.dependency 'ExpoModulesCore'
   s.frameworks = 'Foundation', 'Metal', 'SceneKit', 'UIKit', 'WidgetKit'
   s.source_files = '**/*.{h,m,mm,swift}'
-  s.resources = 'Assets/V1CECoinMaster/1.0.0/*'
+  s.resources = ['Assets/V1CECoinMaster/1.0.0/*', 'Assets/CoinFonts/*.ttf', 'Assets/CoinFonts/GrenzeGotisch-OFL.txt']
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',

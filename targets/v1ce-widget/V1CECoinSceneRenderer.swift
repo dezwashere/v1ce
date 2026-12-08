@@ -67,7 +67,7 @@ final class V1CECoinSceneRenderer {
     root.addChildNode(coin)
 
     let rim = SCNTorus(ringRadius: 0.87, pipeRadius: 0.075)
-    rim.radialSegmentCount = 96
+    rim.ringSegmentCount = 96
     rim.firstMaterial = material(profile.reliefColor, metallic: 0.7)
     let rimNode = SCNNode(geometry: rim)
     rimNode.position.z = 0.105

@@ -20,6 +20,8 @@ private let coinMottoKey = "v1ce_widget_coin_motto"
 private let coinBackIconKey = "v1ce_widget_coin_back_icon"
 private let isPremiumKey = "v1ce_widget_is_premium"
 private let personalQuoteKey = "v1ce_widget_personal_quote"
+private let defaultAvatarSeedKey = "v1ce_widget_default_avatar_seed"
+private let avatarPhotoFileKey = "v1ce_widget_avatar_photo_file"
 private let selectedFriendsKey = "v1ce_widget_selected_friends"
 
 private func sharedPhoto(_ name: String?) -> UIImage? {
@@ -32,28 +34,44 @@ private func sharedPhoto(_ name: String?) -> UIImage? {
   return UIImage(cgImage: image)
 }
 
-private func sharedCoin3DSnapshot(showBack: Bool) -> UIImage? {
-  guard let directory = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { return nil }
-  let file = directory.appendingPathComponent("v1ce-coin-3d-\(showBack ? "back" : "front").png")
-  guard let source = CGImageSourceCreateWithURL(file as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+private func sharedCoin3DSnapshot(_ data: Snapshot, showBack: Bool, isLarge: Bool) -> UIImage? {
+  let face = showBack ? (isLarge ? "large-back" : "back") : "front"
+  guard let generation = data.ownerSnapshotGeneration,
+        generation.range(of: "^[a-f0-9]{32}$", options: .regularExpression) != nil,
+        data.ownerSnapshotFaces?.contains(face) == true,
+        let directory = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { return nil }
+  let file = directory.appendingPathComponent("v1ce-coin-3d-\(generation)-\(face).png")
+  guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+        let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
   return UIImage(cgImage: image)
 }
 
-private struct FriendAvatar: View {
-  let friend: WidgetFriend?
+private let avatarKeys = ["MIA", "CROSS", "LEAF", "JORDAN", "PINK", "DOTS", "TAYLOR", "CASEY"]
+
+private func ownerAvatarSeed(_ seed: String?) -> String {
+  let key = seed?.uppercased() ?? "MIA"
+  return avatarKeys.contains(key) ? key : "MIA"
+}
+
+private func isDefaultMotto(_ motto: String) -> Bool {
+  let normalized = motto.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").uppercased()
+  return normalized.isEmpty || normalized == "FREE FROM"
+}
+
+private struct WidgetAvatar: View {
+  let seed: String
+  let photoFile: String?
   private var asset: String {
-    let keys = ["MIA", "CROSS", "LEAF", "JORDAN", "PINK", "DOTS", "TAYLOR", "CASEY"]
-    let seed = friend?.avatarSeed ?? friend?.name ?? "MIA"
-    if keys.contains(seed.uppercased()) { return "Avatar-" + seed.uppercased() }
+    if avatarKeys.contains(seed.uppercased()) { return "Avatar-" + seed.uppercased() }
     // Match the app's first UTF-16 code unit for each Unicode code point.
     let sum = seed.unicodeScalars.reduce(0) { total, scalar in
       total + (scalar.value > 0xFFFF ? Int(0xD800 + ((scalar.value - 0x10000) >> 10)) : Int(scalar.value))
     }
-    return "Avatar-" + keys[sum % keys.count]
+    return "Avatar-" + avatarKeys[sum % avatarKeys.count]
   }
   var body: some View {
     Group {
-      if let photo = sharedPhoto(friend?.photoFile) {
+      if let photo = sharedPhoto(photoFile) {
         Image(uiImage: photo).resizable().scaledToFill()
       } else {
         Image(asset).resizable().scaledToFill()
@@ -92,6 +110,11 @@ struct Snapshot: Codable {
   let coinBackIcon: String
   let isPremium: Bool
   let personalQuote: String
+  let defaultAvatarSeed: String?
+  let avatarPhotoFile: String?
+  var ownerSnapshotGeneration: String? = nil
+  var ownerSnapshotFaces: [String]? = nil
+  var hideLargeBackMotto: Bool? = nil
   var coinDesign: SharedCoinDesign? = nil
 
   init(
@@ -107,7 +130,9 @@ struct Snapshot: Codable {
     coinMotto: String,
     coinBackIcon: String,
     isPremium: Bool,
-    personalQuote: String
+    personalQuote: String,
+    defaultAvatarSeed: String? = nil,
+    avatarPhotoFile: String? = nil
   ) {
     self.sobrietyDate = sobrietyDate
     self.displayName = displayName
@@ -122,6 +147,8 @@ struct Snapshot: Codable {
     self.coinBackIcon = coinBackIcon
     self.isPremium = isPremium
     self.personalQuote = personalQuote
+    self.defaultAvatarSeed = defaultAvatarSeed
+    self.avatarPhotoFile = avatarPhotoFile
   }
 
   init(from decoder: Decoder) throws {
@@ -139,6 +166,11 @@ struct Snapshot: Codable {
     coinBackIcon = try c.decodeIfPresent(String.self, forKey: .coinBackIcon) ?? "none"
     isPremium = try c.decodeIfPresent(Bool.self, forKey: .isPremium) ?? false
     personalQuote = try c.decodeIfPresent(String.self, forKey: .personalQuote) ?? ""
+    defaultAvatarSeed = try c.decodeIfPresent(String.self, forKey: .defaultAvatarSeed)
+    avatarPhotoFile = try c.decodeIfPresent(String.self, forKey: .avatarPhotoFile)
+    ownerSnapshotGeneration = try c.decodeIfPresent(String.self, forKey: .ownerSnapshotGeneration)
+    ownerSnapshotFaces = try c.decodeIfPresent([String].self, forKey: .ownerSnapshotFaces)
+    hideLargeBackMotto = try c.decodeIfPresent(Bool.self, forKey: .hideLargeBackMotto)
     coinDesign = try c.decodeIfPresent(SharedCoinDesign.self, forKey: .coinDesign)
   }
 }
@@ -169,7 +201,9 @@ private func snap() -> Snapshot? {
       coinMotto: defaults.string(forKey: coinMottoKey) ?? "",
       coinBackIcon: defaults.string(forKey: coinBackIconKey) ?? "none",
       isPremium: defaults.integer(forKey: isPremiumKey) != 0,
-      personalQuote: defaults.string(forKey: personalQuoteKey) ?? ""
+      personalQuote: defaults.string(forKey: personalQuoteKey) ?? "",
+      defaultAvatarSeed: defaults.string(forKey: defaultAvatarSeedKey),
+      avatarPhotoFile: defaults.string(forKey: avatarPhotoFileKey)
     )
   }
 
@@ -235,6 +269,10 @@ private func customColor(_ value: String?, fallback: Color) -> Color {
 }
 
 private let fontNames: [String: String] = [
+  "roboto": "Roboto-Bold",
+  "redaction_35": "Redaction35-Regular",
+  "unifrakturmaguntia": "GrenzeGotisch-SemiBold",
+  "black_ops_one": "BlackOpsOne-Regular",
   "vt323": "VT323-Regular",
   "im_fell_english_sc": "IMFellEnglishSC-Regular",
   "slackey": "Slackey-Regular",
@@ -320,7 +358,9 @@ private func registerWidgetFonts() {
     "BigShouldersStencilDisplay-Regular",
     "Cinzel", "Poppins", "SpaceMono", "Fredoka", "IBMPlexSerif", "DMSans",
     "CourierPrime", "BodoniModa", "Syne", "Pacifico", "BebasNeue", "Inter",
-    "RobotoMono", "Oswald", "Raleway", "Fraunces", "Caveat", "DynaPuff"
+    "RobotoMono", "Oswald", "Raleway", "Fraunces", "Caveat", "DynaPuff",
+    "Roboto-Bold", "Inter-Bold", "SpaceMono-Bold", "Redaction35-Regular",
+    "GrenzeGotisch-SemiBold", "BlackOpsOne-Regular"
   ]
   for name in names {
     guard let url = Bundle.main.url(forResource: name, withExtension: "ttf") else { continue }
@@ -352,6 +392,7 @@ private struct SharedCoinView: View {
   let design: SharedCoinDesign
   let value: (Int, String)
   let showBack: Bool
+  let hideDefaultMotto: Bool
 
   private func cachedPhoto() -> UIImage? { sharedPhoto(design.photoFile) }
 
@@ -418,6 +459,7 @@ private struct SharedCoinView: View {
       if !design.imageOnly {
         if showBack { drawArt(design.backArt ?? [], context: &faceContext, unit: unit, origin: origin) }
         for box in (showBack ? design.back : design.front) where box.width > 0 && box.height > 0 {
+          if hideDefaultMotto && box.id == "motto" { continue }
           let content = box.text == "$value" ? String(value.0) : box.text == "$unit" ? value.1 : box.text
           let target = CGFloat(box.fontSize) * unit
           let font = CTFontCreateWithName(design.nativeFont as CFString, target, nil)
@@ -505,6 +547,12 @@ struct V1CEWidgetView: View {
     GeometryReader { geo in
       let isSmall = family == .systemSmall
       let isMedium = family == .systemMedium
+      let isLarge = family == .systemLarge
+      let hideDefaultMotto = isLarge && entry.showBack && (data?.hideLargeBackMotto ?? isDefaultMotto(data?.coinMotto ?? ""))
+      let profileAvatar = WidgetAvatar(seed: ownerAvatarSeed(data?.defaultAvatarSeed), photoFile: data?.avatarPhotoFile)
+        .frame(width: isLarge ? 30 : 18, height: isLarge ? 30 : 18)
+        .clipShape(Circle())
+        .accessibilityLabel("Profile picture")
       let usableWidth = max(0, geo.size.width - (isSmall ? 8 : 20))
       let usableHeight = max(0, geo.size.height - (isSmall ? 8 : 20))
       let coinSide: CGFloat = {
@@ -526,12 +574,12 @@ struct V1CEWidgetView: View {
       let detailFont = widgetFont(style, size: isSmall ? 7 : 9)
 
       let coin = Group {
-        if let snapshot = sharedCoin3DSnapshot(showBack: entry.showBack) {
+        if let data = data, let snapshot = sharedCoin3DSnapshot(data, showBack: entry.showBack, isLarge: isLarge) {
           Image(uiImage: snapshot).resizable().scaledToFit()
             .frame(width: coinSide, height: coinSide)
             .accessibilityLabel("V1CE personalized 3D coin")
         } else if let design = data?.coinDesign, design.version == 2 {
-          SharedCoinView(design: design, value: value, showBack: entry.showBack)
+          SharedCoinView(design: design, value: value, showBack: entry.showBack, hideDefaultMotto: hideDefaultMotto)
             .frame(width: coinSide, height: coinSide)
         } else {
         ZStack {
@@ -558,6 +606,8 @@ struct V1CEWidgetView: View {
             .multilineTextAlignment(.center)
             .lineLimit(2)
             .minimumScaleFactor(0.58)
+            .opacity(hideDefaultMotto ? 0 : 1)
+            .accessibilityHidden(hideDefaultMotto)
           if entry.showBack, let icon = data?.coinBackIcon, icon != "none" {
             let symbol: String = {
               switch icon {
@@ -605,10 +655,13 @@ struct V1CEWidgetView: View {
         } else if isMedium {
           HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 4) {
-              Image("V1CEWordmark")
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: 92, maxHeight: 18, alignment: .leading)
+              HStack(spacing: 6) {
+                Image("V1CEWordmark")
+                  .resizable()
+                  .scaledToFit()
+                  .frame(maxWidth: 92, maxHeight: 18, alignment: .leading)
+                if data != nil { profileAvatar }
+              }
               Text("\(value.0) \(value.1)")
                 .font(.system(size: 23, weight: .semibold, design: .rounded))
                 .minimumScaleFactor(0.6)
@@ -633,32 +686,39 @@ struct V1CEWidgetView: View {
           }
           .padding(.horizontal, 8)
           .padding(.vertical, 6)
-        } else if family == .systemLarge {
+        } else if isLarge {
           let widgetFriends = selectedFriends()
           VStack(spacing: 9) {
             HStack {
               Image("V1CEWordmark")
                 .resizable()
                 .scaledToFit()
-                .frame(width: 72, height: 18, alignment: .leading)
+                .frame(width: 94, height: 25, alignment: .leading)
               Spacer()
+              if data != nil { profileAvatar }
             }
             HStack(alignment: .center, spacing: 12) {
+              VStack(alignment: .leading, spacing: 0) {
+                Text("\(value.0)")
+                  .font(widgetFont(style, size: 82))
+                  .lineLimit(1)
+                  .minimumScaleFactor(0.65)
+                Text(value.1)
+                  .font(widgetFont(style, size: 23))
+                  .tracking(1.2)
+                  .lineLimit(1)
+                  .minimumScaleFactor(0.75)
+              }
+              .foregroundColor(.black)
+              .frame(maxWidth: .infinity, alignment: .leading)
               coin.frame(width: coinSide, height: coinSide)
-              Text(data?.personalQuote.isEmpty == false ? (data?.personalQuote ?? "") : "Add a personal quote in your profile")
-                .font(.system(size: 12))
-                .italic()
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.leading)
-                .lineLimit(4)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
             Spacer(minLength: 0)
             HStack(alignment: .top, spacing: 6) {
               ForEach(0..<3, id: \.self) { index in
+                let friend = index < widgetFriends.count ? widgetFriends[index] : nil
                 VStack(spacing: 4) {
-                  FriendAvatar(friend: index < widgetFriends.count ? widgetFriends[index] : nil)
+                  WidgetAvatar(seed: friend?.avatarSeed ?? friend?.name ?? "MIA", photoFile: friend?.photoFile)
                     .frame(width: min(54, geo.size.width * 0.17), height: min(54, geo.size.width * 0.17))
                   Text(index < widgetFriends.count ? widgetFriends[index].name : "Add friend")
                     .font(.system(size: 11, weight: .semibold))
@@ -676,7 +736,7 @@ struct V1CEWidgetView: View {
             }
           }
           .padding(15)
-          .foregroundColor(.white)
+          .foregroundColor(.black)
         } else {
           // Accessory families need their own compact treatment.
           VStack(spacing: 2) {

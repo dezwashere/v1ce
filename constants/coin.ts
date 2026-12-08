@@ -4,47 +4,12 @@ export const COIN_COLORS = {
   bronze: { bg: "#CD7F32", border: "#0A0A0A", text: "#0A0A0A", accent: "#8B4513" },
   rose_gold: { bg: "#E8B4B8", border: "#0A0A0A", text: "#0A0A0A", accent: "#A45A68" },
   midnight: { bg: "#0A0A0A", border: "#FFFFFF", text: "#FFFFFF", accent: "#555555" },
+  black: { bg: "#000000", border: "#FFFFFF", text: "#FFFFFF", accent: "#555555" },
   emerald: { bg: "#2E8B57", border: "#0A0A0A", text: "#0A0A0A", accent: "#155E30" },
 } as const;
 
-export const NUMBER_STYLES = {
-  vt323: { fontFamily: "VT323", fontWeight: "400" as const, letterSpacing: 0.02 },
-  im_fell_english_sc: { fontFamily: "IM Fell English SC", fontWeight: "400" as const, letterSpacing: 0.01 },
-  slackey: { fontFamily: "Slackey", fontWeight: "400" as const, letterSpacing: 0 },
-  josefin_sans: { fontFamily: "Josefin Sans", fontWeight: "700" as const, letterSpacing: 0.02 },
-  varela_round: { fontFamily: "Varela Round", fontWeight: "400" as const, letterSpacing: 0 },
-  walter_turncoat: { fontFamily: "Walter Turncoat", fontWeight: "400" as const, letterSpacing: 0.01 },
-} as const;
-
-/** Legacy choices remain readable without rewriting stored user profiles. */
-const LEGACY_NUMBER_STYLE_MAP: Record<string, keyof typeof NUMBER_STYLES> = {
-  classic: "im_fell_english_sc",
-  poppins: "varela_round",
-  monospace: "vt323",
-  fredoka: "varela_round",
-  serif: "im_fell_english_sc",
-  dmsans: "josefin_sans",
-  courier: "vt323",
-  bodoni: "im_fell_english_sc",
-  syne: "josefin_sans",
-  pacifico: "walter_turncoat",
-  bebas: "vt323",
-  inter: "josefin_sans",
-  big_shoulders_stencil: "vt323",
-  roboto_mono: "vt323",
-  oswald: "josefin_sans",
-  raleway: "josefin_sans",
-  fraunces: "im_fell_english_sc",
-  caveat: "walter_turncoat",
-  dyna_puff: "varela_round",
-};
-
-export function normalizeNumberStyle(value?: string): keyof typeof NUMBER_STYLES {
-  if (value && Object.prototype.hasOwnProperty.call(NUMBER_STYLES, value)) {
-    return value as keyof typeof NUMBER_STYLES;
-  }
-  return (value && LEGACY_NUMBER_STYLE_MAP[value]) || "walter_turncoat";
-}
+export { COIN_FONT_STYLES as NUMBER_STYLES } from "./coinFonts";
+export { normalizeCoinFont as normalizeNumberStyle } from "./coinFonts";
 
 export function resolveCoinColor(value?: string) {
   if (value && value in COIN_COLORS) return COIN_COLORS[value as keyof typeof COIN_COLORS];

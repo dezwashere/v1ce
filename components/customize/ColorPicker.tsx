@@ -68,6 +68,10 @@ export default function ColorPicker({ value, onChange }: { value: string; onChan
 
   return <View>
     <View style={styles.familyRow}>
+      <TouchableOpacity onPress={() => onChange("#000000")} style={styles.familyItem} accessibilityRole="button" accessibilityLabel="Black">
+        <View style={[styles.familyDot, { backgroundColor: "#000000", borderColor: value.toUpperCase() === "#000000" ? colors.foreground : "transparent" }]} />
+        <Text style={[styles.familyLabel, { color: value.toUpperCase() === "#000000" ? colors.foreground : colors.mutedForeground }]}>BLACK</Text>
+      </TouchableOpacity>
       {FAMILIES.map((item,index)=><TouchableOpacity key={item.label} onPress={()=>onChange(hslToHex(item.hue,86,LIGHTNESS[shadeIndex]))} style={styles.familyItem}>
         <View style={[styles.familyDot,{backgroundColor:item.color,borderColor:index===familyIndex?colors.foreground:"transparent"}]}/>
         <Text style={[styles.familyLabel,{color:index===familyIndex?colors.foreground:colors.mutedForeground}]}>{item.label}</Text>
