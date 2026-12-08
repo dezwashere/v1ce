@@ -19,6 +19,7 @@ private let coinBackIconKey = "v1ce_widget_coin_back_icon"
 private let isPremiumKey = "v1ce_widget_is_premium"
 private let personalQuoteKey = "v1ce_widget_personal_quote"
 private let avatarURLKey = "v1ce_widget_avatar_url"
+private let avatarSeedKey = "v1ce_widget_avatar_seed"
 private let selectedFriendsKey = "v1ce_widget_selected_friends"
 
 private struct MarkerFriendAvatar: View {
@@ -50,8 +51,78 @@ private struct MarkerFriendAvatar: View {
   }
 }
 
+private struct LofiProfileAvatar: View {
+  let seed: String
+
+  private var variant: Int {
+    let keys = ["MIA","CROSS","LEAF","JORDAN","PINK","DOTS","TAYLOR","CASEY"]
+    let upper = seed.uppercased()
+    if let direct = keys.firstIndex(of: upper) { return direct }
+    return seed.unicodeScalars.reduce(0) { $0 + Int($1.value) } % keys.count
+  }
+
+  var body: some View {
+    GeometryReader { geo in
+      let w = geo.size.width, h = geo.size.height
+      ZStack {
+        switch variant {
+        case 0:
+          Circle().fill(Color(red: 244/255, green: 201/255, blue: 78/255))
+          Path { p in
+            p.move(to: CGPoint(x:0.08*w,y:0.05*h)); p.addLine(to: CGPoint(x:0.25*w,y:0)); p.addLine(to: CGPoint(x:0.38*w,y:h)); p.addLine(to: CGPoint(x:0.20*w,y:h)); p.closeSubpath()
+            p.move(to: CGPoint(x:0.45*w,y:0)); p.addLine(to: CGPoint(x:0.56*w,y:0)); p.addLine(to: CGPoint(x:0.72*w,y:h)); p.addLine(to: CGPoint(x:0.58*w,y:h)); p.closeSubpath()
+            p.move(to: CGPoint(x:0.76*w,y:0)); p.addLine(to: CGPoint(x:0.90*w,y:0.06*h)); p.addLine(to: CGPoint(x:0.98*w,y:0.72*h)); p.addLine(to: CGPoint(x:0.87*w,y:0.82*h)); p.closeSubpath()
+          }.fill(Color(red:17/255,green:17/255,blue:17/255))
+          Path { p in
+            p.move(to: CGPoint(x:-0.10*w,y:0.47*h))
+            p.addCurve(to: CGPoint(x:0.64*w,y:0.48*h), control1: CGPoint(x:0.15*w,y:0.30*h), control2: CGPoint(x:0.40*w,y:0.64*h))
+            p.addCurve(to: CGPoint(x:1.12*w,y:0.38*h), control1: CGPoint(x:0.95*w,y:0.29*h), control2: CGPoint(x:1.02*w,y:0.36*h))
+          }.stroke(Color(red:169/255,green:212/255,blue:1), lineWidth: 0.17*w)
+        case 1:
+          Circle().fill(Color(red:1,green:244/255,blue:232/255))
+          Rectangle().fill(Color(red:243/255,green:74/255,blue:57/255)).frame(width:0.22*w,height:1.2*h).rotationEffect(.degrees(42))
+          Rectangle().fill(Color(red:243/255,green:74/255,blue:57/255)).frame(width:0.22*w,height:1.2*h).rotationEffect(.degrees(-42))
+        case 2:
+          Circle().fill(Color(red:40/255,green:94/255,blue:52/255))
+          Path { p in p.move(to: CGPoint(x:-0.1*w,y:0.88*h)); p.addLine(to: CGPoint(x:0.58*w,y:-0.05*h)); p.move(to: CGPoint(x:0.22*w,y:1.1*h)); p.addLine(to: CGPoint(x:0.88*w,y:-0.05*h)); p.move(to: CGPoint(x:-0.1*w,y:0.34*h)); p.addLine(to: CGPoint(x:w,y:0.92*h)) }.stroke(Color(red:230/255,green:213/255,blue:157/255), lineWidth:0.10*w)
+        case 3:
+          Circle().fill(Color(red:231/255,green:238/255,blue:1))
+          Path { p in
+            p.move(to: CGPoint(x:-0.08*w,y:0.20*h)); p.addLine(to: CGPoint(x:0.48*w,y:-0.05*h)); p.addLine(to: CGPoint(x:0.60*w,y:0.20*h)); p.addLine(to: CGPoint(x:0.10*w,y:0.46*h)); p.closeSubpath()
+            p.move(to: CGPoint(x:0.30*w,y:0.52*h)); p.addLine(to: CGPoint(x:1.05*w,y:0.20*h)); p.addLine(to: CGPoint(x:1.10*w,y:0.45*h)); p.addLine(to: CGPoint(x:0.48*w,y:0.72*h)); p.closeSubpath()
+            p.move(to: CGPoint(x:-0.05*w,y:0.72*h)); p.addLine(to: CGPoint(x:0.58*w,y:0.54*h)); p.addLine(to: CGPoint(x:0.70*w,y:0.83*h)); p.addLine(to: CGPoint(x:0,y:1.05*h)); p.closeSubpath()
+          }.fill(Color(red:39/255,green:100/255,blue:232/255))
+        case 4:
+          Circle().fill(Color(red:244/255,green:154/255,blue:162/255))
+          ForEach([CGPoint(x:0.20,y:0.18),CGPoint(x:0.66,y:0.16),CGPoint(x:0.36,y:0.53),CGPoint(x:0.77,y:0.65),CGPoint(x:0.19,y:0.83)], id: \.x) { pt in
+            Ellipse().fill(Color(red:21/255,green:21/255,blue:21/255)).frame(width:0.27*w,height:0.20*h).position(x:pt.x*w,y:pt.y*h)
+          }
+        case 5:
+          Circle().fill(Color(red:247/255,green:196/255,blue:53/255))
+          ForEach([(0.22,0.20,0.13),(0.65,0.13,0.11),(0.84,0.46,0.15),(0.42,0.52,0.14),(0.19,0.79,0.12),(0.69,0.82,0.16)], id: \.0) { x,y,r in
+            Circle().fill(Color(red:20/255,green:20/255,blue:20/255)).frame(width:2*r*w,height:2*r*h).position(x:x*w,y:y*h)
+          }
+        case 6:
+          Circle().fill(Color(red:244/255,green:240/255,blue:234/255))
+          Path { p in p.move(to: CGPoint(x:-0.08*w,y:0.22*h)); p.addCurve(to: CGPoint(x:1.08*w,y:0.14*h), control1: CGPoint(x:0.16*w,y:0), control2: CGPoint(x:0.57*w,y:0.14*h)) }.stroke(Color(red:45/255,green:170/255,blue:131/255), lineWidth:0.13*w)
+          Path { p in p.move(to: CGPoint(x:-0.08*w,y:0.58*h)); p.addCurve(to: CGPoint(x:1.08*w,y:0.47*h), control1: CGPoint(x:0.14*w,y:0.35*h), control2: CGPoint(x:0.58*w,y:0.49*h)) }.stroke(Color.black, lineWidth:0.15*w)
+          Path { p in p.move(to: CGPoint(x:0,y:0.90*h)); p.addCurve(to: CGPoint(x:1.08*w,y:0.80*h), control1: CGPoint(x:0.20*w,y:0.67*h), control2: CGPoint(x:0.66*w,y:0.78*h)) }.stroke(Color(red:240/255,green:161/255,blue:186/255), lineWidth:0.11*w)
+        default:
+          Circle().fill(Color(red:247/255,green:239/255,blue:226/255))
+          VStack(spacing:0) {
+            HStack(spacing:0) { Color(red:242/255,green:163/255,blue:58/255); Color.black }
+            HStack(spacing:0) { Color.black; Color(red:246/255,green:240/255,blue:222/255) }
+          }
+        }
+      }
+      .clipShape(Circle())
+    }
+  }
+}
+
 private struct WidgetProfileAvatar: View {
   let urlString: String
+  let seed: String
 
   var body: some View {
     Group {
@@ -59,10 +130,10 @@ private struct WidgetProfileAvatar: View {
         AsyncImage(url: url) { image in
           image.resizable().scaledToFill()
         } placeholder: {
-          MarkerFriendAvatar()
+          LofiProfileAvatar(seed: seed)
         }
       } else {
-        MarkerFriendAvatar()
+        LofiProfileAvatar(seed: seed)
       }
     }
     .clipShape(Circle())
@@ -98,6 +169,7 @@ struct Snapshot: Codable {
   let isPremium: Bool
   let personalQuote: String
   let avatarUrl: String
+  let avatarSeed: String
 
   init(
     sobrietyDate: String,
@@ -113,7 +185,8 @@ struct Snapshot: Codable {
     coinBackIcon: String,
     isPremium: Bool,
     personalQuote: String,
-    avatarUrl: String
+    avatarUrl: String,
+    avatarSeed: String
   ) {
     self.sobrietyDate = sobrietyDate
     self.displayName = displayName
@@ -129,6 +202,7 @@ struct Snapshot: Codable {
     self.isPremium = isPremium
     self.personalQuote = personalQuote
     self.avatarUrl = avatarUrl
+    self.avatarSeed = avatarSeed
   }
 
   init(from decoder: Decoder) throws {
@@ -147,6 +221,7 @@ struct Snapshot: Codable {
     isPremium = try c.decodeIfPresent(Bool.self, forKey: .isPremium) ?? false
     personalQuote = try c.decodeIfPresent(String.self, forKey: .personalQuote) ?? ""
     avatarUrl = try c.decodeIfPresent(String.self, forKey: .avatarUrl) ?? ""
+    avatarSeed = try c.decodeIfPresent(String.self, forKey: .avatarSeed) ?? "MIA"
   }
 }
 
@@ -170,7 +245,8 @@ private func snap() -> Snapshot? {
       coinBackIcon: defaults.string(forKey: coinBackIconKey) ?? "none",
       isPremium: defaults.integer(forKey: isPremiumKey) != 0,
       personalQuote: defaults.string(forKey: personalQuoteKey) ?? "",
-      avatarUrl: defaults.string(forKey: avatarURLKey) ?? ""
+      avatarUrl: defaults.string(forKey: avatarURLKey) ?? "",
+      avatarSeed: defaults.string(forKey: avatarSeedKey) ?? "MIA"
     )
   }
 
@@ -446,7 +522,7 @@ struct V1CEWidgetView: View {
           HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 6) {
               HStack(spacing: 8) {
-                WidgetProfileAvatar(urlString: data?.avatarUrl ?? "")
+                WidgetProfileAvatar(urlString: data?.avatarUrl ?? "", seed: data?.avatarSeed ?? "MIA")
                   .frame(width: 38, height: 38)
                 VStack(alignment: .leading, spacing: 1) {
                   Text("\(value.0) \(value.1)")
@@ -477,7 +553,7 @@ struct V1CEWidgetView: View {
           let widgetFriends = selectedFriends()
           VStack(spacing: 9) {
             HStack(spacing: 8) {
-              WidgetProfileAvatar(urlString: data?.avatarUrl ?? "")
+              WidgetProfileAvatar(urlString: data?.avatarUrl ?? "", seed: data?.avatarSeed ?? "MIA")
                 .frame(width: 34, height: 34)
               Text("V1CE").font(.system(size: 15, weight: .bold)).tracking(4)
               Spacer()
