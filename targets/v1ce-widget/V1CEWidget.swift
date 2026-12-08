@@ -476,7 +476,9 @@ struct V1CEWidgetView: View {
         } else if family == .systemLarge {
           let widgetFriends = selectedFriends()
           VStack(spacing: 9) {
-            HStack {
+            HStack(spacing: 8) {
+              WidgetProfileAvatar(urlString: data?.avatarUrl ?? "")
+                .frame(width: 34, height: 34)
               Text("V1CE").font(.system(size: 15, weight: .bold)).tracking(4)
               Spacer()
               Text("PROGRESS OVER PERFECTION")
