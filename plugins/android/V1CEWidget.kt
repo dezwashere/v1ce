@@ -111,8 +111,19 @@ class V1CEWidget:GlanceAppWidget(){
   val preferences=context.v1ceWidgetStore.data.first()
   val raw=preferences[stringPreferencesKey("snapshot")]
   val friendsJson=preferences[stringPreferencesKey("friends")]
+  val snapshotJson=runCatching{raw?.let{JSONObject(it)}}.getOrNull()
   val selectedFriends=runCatching{JSONArray(friendsJson ?: "[]")}.getOrDefault(JSONArray())
   val placeholderAvatar=markerFriendAvatar()
+  val profileAvatarUrl=snapshotJson?.optString("avatarUrl").orEmpty()
+  val profileAvatarBitmap=withContext(Dispatchers.IO) {
+   runCatching {
+    val url=URL(profileAvatarUrl)
+    if(url.protocol!="https") null else {
+     val connection=url.openConnection().apply { connectTimeout=2500; readTimeout=2500 }
+     connection.getInputStream().use { BitmapFactory.decodeStream(it)?.let { bitmap -> circularAvatar(bitmap,96) } }
+    }
+   }.getOrNull()
+  }
   val avatarBitmaps=withContext(Dispatchers.IO) {
    (0 until minOf(3,selectedFriends.length())).map { index ->
     val avatar=selectedFriends.optJSONObject(index)?.optString("avatar").orEmpty()
@@ -132,8 +143,9 @@ class V1CEWidget:GlanceAppWidget(){
   val width=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
   val height=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
   val isLarge=width >= 230 && height >= 180
+  val isMedium=width >= 230 && !isLarge
   provideContent{
-   val d=raw?.let{JSONObject(it)}
+   val d=snapshotJson
    val date=d?.optString("sobrietyDate","")?:""
    val name=d?.optString("displayName","")?:""
    val bg=coinColor(d?.optString("coinColor","#F5D680")?:"#F5D680")
@@ -155,12 +167,17 @@ class V1CEWidget:GlanceAppWidget(){
    val shapeRes=context.resources.getIdentifier("v1ce_shape_$shape","drawable",context.packageName)
    val borderRes=context.resources.getIdentifier("v1ce_shape_${shape}_border","drawable",context.packageName)
 
-   Box((if(isLarge) GlanceModifier.fillMaxSize().background(ColorProvider(Color.Black)) else GlanceModifier.fillMaxSize()).clickable(actionStartActivity<app.v1ce.MainActivity>()),contentAlignment=Alignment.Center){
-    if(!isLarge && shapeRes!=0) Image(ImageProvider(shapeRes),"V1CE coin",GlanceModifier.fillMaxSize(),colorFilter=ColorFilter.tint(ColorProvider(bg)))
-    if(!isLarge && showBorder && borderRes!=0) Image(ImageProvider(borderRes),"",GlanceModifier.fillMaxSize(),colorFilter=ColorFilter.tint(ColorProvider(borderColor)))
+   Box((if(isLarge) GlanceModifier.fillMaxSize().background(ColorProvider(Color.Black)) else GlanceModifier.fillMaxSize().background(ColorProvider(bg))).clickable(actionStartActivity<app.v1ce.MainActivity>()),contentAlignment=Alignment.Center){
+    if(!isLarge && !isMedium && shapeRes!=0) Image(ImageProvider(shapeRes),"V1CE coin",GlanceModifier.fillMaxSize(),colorFilter=ColorFilter.tint(ColorProvider(bg)))
+    if(!isLarge && !isMedium && showBorder && borderRes!=0) Image(ImageProvider(borderRes),"",GlanceModifier.fillMaxSize(),colorFilter=ColorFilter.tint(ColorProvider(borderColor)))
     if(isLarge){
      Column(horizontalAlignment=Alignment.CenterHorizontally,verticalAlignment=Alignment.CenterVertically){
-      Text("V1CE",style=TextStyle(color=ColorProvider(Color.White),fontSize=15.sp,fontWeight=FontWeight.Bold))
+      Row(verticalAlignment=Alignment.CenterVertically){
+       if(profileAvatarBitmap!=null) Image(ImageProvider(profileAvatarBitmap),"Profile photo",GlanceModifier.width(34.dp).height(34.dp))
+       else Image(ImageProvider(placeholderAvatar),"Profile photo",GlanceModifier.width(34.dp).height(34.dp))
+       Spacer(GlanceModifier.width(8.dp))
+       Text("V1CE",style=TextStyle(color=ColorProvider(Color.White),fontSize=15.sp,fontWeight=FontWeight.Bold))
+      }
       Box(GlanceModifier.width(minOf(148f,width*0.46f,height*0.43f).coerceAtLeast(92f).dp).height(minOf(148f,width*0.46f,height*0.43f).coerceAtLeast(92f).dp),contentAlignment=Alignment.Center){
        if(shapeRes!=0)Image(ImageProvider(shapeRes),"Your coin",GlanceModifier.fillMaxSize(),colorFilter=ColorFilter.tint(ColorProvider(bg)))
        if(showBorder && borderRes!=0)Image(ImageProvider(borderRes),"",GlanceModifier.fillMaxSize(),colorFilter=ColorFilter.tint(ColorProvider(borderColor)))
@@ -202,6 +219,33 @@ class V1CEWidget:GlanceAppWidget(){
        }
       }
       Text("Manage widget friends from the Friends page",style=TextStyle(color=ColorProvider(Color.White),fontSize=10.sp))
+     }
+    }else if(isMedium){
+     val quote=d?.optString("personalQuote","").orEmpty()
+     Row(GlanceModifier.fillMaxSize().padding(10.dp),verticalAlignment=Alignment.CenterVertically){
+      Column(GlanceModifier.defaultWeight(),horizontalAlignment=Alignment.Start){
+       Row(verticalAlignment=Alignment.CenterVertically){
+        if(profileAvatarBitmap!=null) Image(ImageProvider(profileAvatarBitmap),"Profile photo",GlanceModifier.width(38.dp).height(38.dp))
+        else Image(ImageProvider(placeholderAvatar),"Profile photo",GlanceModifier.width(38.dp).height(38.dp))
+        Spacer(GlanceModifier.width(8.dp))
+        Column{
+         Text("$value $label",style=TextStyle(color=ColorProvider(numberColor),fontSize=21.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Start),maxLines=1)
+         Text("SOBRIETY",style=TextStyle(color=ColorProvider(numberColor),fontSize=9.sp,fontWeight=FontWeight.Medium,textAlign=TextAlign.Start),maxLines=1)
+        }
+       }
+       Spacer(GlanceModifier.height(6.dp))
+       Text(if(quote.isNotBlank())quote else "Add a personal quote in your profile",style=TextStyle(color=ColorProvider(numberColor),fontSize=10.sp,textAlign=TextAlign.Start),maxLines=3)
+      }
+      Spacer(GlanceModifier.width(8.dp))
+      Box(GlanceModifier.width(minOf(132f,height-24f).coerceAtLeast(92f).dp).height(minOf(132f,height-24f).coerceAtLeast(92f).dp),contentAlignment=Alignment.Center){
+       if(shapeRes!=0)Image(ImageProvider(shapeRes),"Your coin",GlanceModifier.fillMaxSize(),colorFilter=ColorFilter.tint(ColorProvider(bg)))
+       if(showBorder && borderRes!=0)Image(ImageProvider(borderRes),"",GlanceModifier.fillMaxSize(),colorFilter=ColorFilter.tint(ColorProvider(borderColor)))
+       Column(horizontalAlignment=Alignment.CenterHorizontally){
+        Text(value.toString(),style=TextStyle(color=ColorProvider(numberColor),fontSize=36.sp,fontWeight=FontWeight.Bold,fontFamily=fontFamily(style),textAlign=TextAlign.Center))
+        Spacer(GlanceModifier.height(3.dp))
+        Text(label,style=TextStyle(color=ColorProvider(numberColor),fontSize=10.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center))
+       }
+      }
      }
     }else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalAlignment=Alignment.CenterVertically){
      val motto=d?.optString("coinMotto","")?:""
