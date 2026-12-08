@@ -97,7 +97,7 @@ struct Snapshot: Codable {
   let coinBackIcon: String
   let isPremium: Bool
   let personalQuote: String
-  let avatarURL: String
+  let avatarUrl: String
 
   init(
     sobrietyDate: String,
@@ -113,7 +113,7 @@ struct Snapshot: Codable {
     coinBackIcon: String,
     isPremium: Bool,
     personalQuote: String,
-    avatarURL: String
+    avatarUrl: String
   ) {
     self.sobrietyDate = sobrietyDate
     self.displayName = displayName
@@ -128,7 +128,7 @@ struct Snapshot: Codable {
     self.coinBackIcon = coinBackIcon
     self.isPremium = isPremium
     self.personalQuote = personalQuote
-    self.avatarURL = avatarURL
+    self.avatarUrl = avatarUrl
   }
 
   init(from decoder: Decoder) throws {
@@ -146,7 +146,7 @@ struct Snapshot: Codable {
     coinBackIcon = try c.decodeIfPresent(String.self, forKey: .coinBackIcon) ?? "none"
     isPremium = try c.decodeIfPresent(Bool.self, forKey: .isPremium) ?? false
     personalQuote = try c.decodeIfPresent(String.self, forKey: .personalQuote) ?? ""
-    avatarURL = try c.decodeIfPresent(String.self, forKey: .avatarURL) ?? ""
+    avatarUrl = try c.decodeIfPresent(String.self, forKey: .avatarUrl) ?? ""
   }
 }
 
@@ -170,7 +170,7 @@ private func snap() -> Snapshot? {
       coinBackIcon: defaults.string(forKey: coinBackIconKey) ?? "none",
       isPremium: defaults.integer(forKey: isPremiumKey) != 0,
       personalQuote: defaults.string(forKey: personalQuoteKey) ?? "",
-      avatarURL: defaults.string(forKey: avatarURLKey) ?? ""
+      avatarUrl: defaults.string(forKey: avatarURLKey) ?? ""
     )
   }
 
@@ -446,7 +446,7 @@ struct V1CEWidgetView: View {
           HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 6) {
               HStack(spacing: 8) {
-                WidgetProfileAvatar(urlString: data?.avatarURL ?? "")
+                WidgetProfileAvatar(urlString: data?.avatarUrl ?? "")
                   .frame(width: 38, height: 38)
                 VStack(alignment: .leading, spacing: 1) {
                   Text("\(value.0) \(value.1)")
