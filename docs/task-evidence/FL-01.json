@@ -1,0 +1,32 @@
+{
+  "taskId": "FL-01",
+  "status": "IMPLEMENTED_UNVERIFIED",
+  "scope": "device",
+  "revision": "working tree over recovery/simulator-state at dff56c6, previous feature pass",
+  "changes": "Mocked preview invites and mount made zero backend calls. The signed-in mock made both expected reads.",
+  "blockers": [
+    "iOS and Android runtime verification pending."
+  ],
+  "sourceChecks": [
+    {
+      "command": "node --test tests/*.test.cjs",
+      "result": "passed",
+      "details": "19 passed in the previous pass recorded in PROJECT_CONTINUITY.md."
+    },
+    {
+      "command": "npm run typecheck",
+      "result": "passed",
+      "details": "Exit 0 in the previous pass."
+    }
+  ],
+  "devices": {
+    "ios": {
+      "result": "not-run",
+      "details": "Platform runtime was pending for this patch."
+    },
+    "android": {
+      "result": "not-run",
+      "details": "Platform runtime was pending for this patch."
+    }
+  }
+}

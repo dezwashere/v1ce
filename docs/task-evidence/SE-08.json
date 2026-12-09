@@ -1,0 +1,34 @@
+{
+  "taskId": "SE-08",
+  "status": "IMPLEMENTED_UNVERIFIED",
+  "scope": "device",
+  "revision": "recovery/simulator-state working tree, 2026-12-08",
+  "changes": "Restored client moderation for profile and server-backed milestone picker. Kept local design preview local. Added eight tests. No deployment or database change.",
+  "blockers": [
+    "Recover and verify the deployed moderation function in test staging.",
+    "Supabase must deny direct avatar and milestone storage writes and enforce approved photo references. Verify private milestone path and authorized reads.",
+    "Run end-to-end on iOS and Android against staging before release."
+  ],
+  "sourceChecks": [
+    {
+      "command": "npm run check",
+      "result": "passed",
+      "details": "Backlog validation, TypeScript and 31 tests passed, including all eight moderation checks."
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed",
+      "details": "No whitespace errors."
+    }
+  ],
+  "devices": {
+    "ios": {
+      "result": "not-run",
+      "details": "Platform runtime was pending for this patch."
+    },
+    "android": {
+      "result": "not-run",
+      "details": "Platform runtime was pending for this patch."
+    }
+  }
+}

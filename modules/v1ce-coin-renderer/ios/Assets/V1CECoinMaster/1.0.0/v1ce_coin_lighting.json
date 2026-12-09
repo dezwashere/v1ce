@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "name": "v1ce-soft-studio-v1",
+  "lightingSpace": "camera-relative",
+  "reference": "Coin mockup 2, November 15 2026: soft upper-left face highlight and shaded rim",
+  "source": "tools/blender/master/v1ce_coin_master.blend",
+  "geometrySHA256": "5058df9ba043c04f421c396c6c7df5cf7858e8c98227b19b018eb9c6e53be16c",
+  "ambientIntensity": 300,
+  "worldStrength": 0.18,
+  "faceRoughness": 0.3,
+  "faceMetalness": 0.12,
+  "rimRoughness": 0.23,
+  "rimMetalness": 0.25,
+  "lights": [
+    {
+      "name": "Softbox_Key",
+      "position": [
+        -1.3,
+        1.4,
+        4.5
+      ],
+      "size": [
+        3.0,
+        2.2
+      ],
+      "watts": 450,
+      "intensity": 6000
+    },
+    {
+      "name": "Softbox_Fill",
+      "position": [
+        3.0,
+        0.0,
+        4.0
+      ],
+      "size": [
+        4.0,
+        4.0
+      ],
+      "watts": 100,
+      "intensity": 900
+    },
+    {
+      "name": "Softbox_Rim",
+      "position": [
+        1.5,
+        -2.5,
+        -3.0
+      ],
+      "size": [
+        2.5,
+        2.0
+      ],
+      "watts": 280,
+      "intensity": 2500
+    }
+  ]
+}

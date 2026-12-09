@@ -1,0 +1,25 @@
+{
+  "taskId": "QA-01",
+  "status": "TESTED_AT_CHECKPOINT",
+  "scope": "source",
+  "revision": "recovery/simulator-state at dff56c6",
+  "changes": "TypeScript check at local checkpoint.",
+  "blockers": [],
+  "sourceChecks": [
+    {
+      "command": "npm run typecheck",
+      "result": "passed",
+      "details": "Passed at dff56c6 per PROJECT_CONTINUITY.md."
+    }
+  ],
+  "devices": {
+    "ios": {
+      "result": "not-applicable",
+      "details": "Source workflow or checkpoint evidence only."
+    },
+    "android": {
+      "result": "not-applicable",
+      "details": "Source workflow or checkpoint evidence only."
+    }
+  }
+}

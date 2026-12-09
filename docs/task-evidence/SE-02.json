@@ -1,0 +1,25 @@
+{
+  "taskId": "SE-02",
+  "status": "TESTED_AT_CHECKPOINT",
+  "scope": "device",
+  "revision": "recovery/simulator-state at dff56c6",
+  "changes": "Auth regression coverage at local checkpoint.",
+  "blockers": [],
+  "sourceChecks": [
+    {
+      "command": "node --test tests/*.test.cjs",
+      "result": "passed",
+      "details": "Baseline snapshot and auth regression suite passed per PROJECT_CONTINUITY.md."
+    }
+  ],
+  "devices": {
+    "ios": {
+      "result": "not-run",
+      "details": "No platform runtime outcome recorded for this checkpoint."
+    },
+    "android": {
+      "result": "not-run",
+      "details": "No platform runtime outcome recorded for this checkpoint."
+    }
+  }
+}

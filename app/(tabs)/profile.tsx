@@ -6,6 +6,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import {Feather} from "@expo/vector-icons";
 import {useAuth} from "@/context/AuthContext";
+import {uploadModeratedPhoto} from "@/lib/moderatedPhoto";
 import {supabase,TABLES} from "@/lib/supabase";
 import {useColors} from "@/hooks/useColors";
 import {fonts} from "@/constants/typography";
@@ -40,32 +41,23 @@ export default function ProfileScreen(){
   if(!profile)return <View style={{flex:1,backgroundColor:colors.background}}/>;
 
   const pickAvatar=async()=>{
-    if(!user?.id)return;
-    const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if(!permission.granted)return Alert.alert("V1CE",t("profile.photoPermission"));
-    const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:["images"],allowsEditing:true,aspect:[1,1],quality:.85});
-    if(result.canceled||!result.assets[0])return;
+    if(!user?.id||uploading||saving)return;
     setUploading(true);
-    const previousAvatarUrl=avatarUrl;
     try{
-      const asset=result.assets[0];
-      const response=await fetch(asset.uri);
+      const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if(!permission.granted)return Alert.alert("V1CE",t("profile.photoPermission"));
+      const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:["images"],allowsEditing:true,aspect:[1,1],quality:.85});
+      if(result.canceled||!result.assets[0])return;
+      const response=await fetch(result.assets[0].uri);
       if(!response.ok)throw new Error("Could not read the selected photo.");
-      const body=await response.arrayBuffer();
-      const extension=(asset.fileName?.split(".").pop()||asset.mimeType?.split("/").pop()||"jpg").toLowerCase();
-      const path=user.id+"/"+Date.now()+"."+extension;
-      const contentType=asset.mimeType||(extension==="png"?"image/png":"image/jpeg");
-      setAvatarUrl(asset.uri);
-      const {error:uploadError}=await supabase.storage.from("avatars").upload(path,body,{contentType,cacheControl:"3600",upsert:false});
-      if(uploadError)throw uploadError;
-      const {data}=supabase.storage.from("avatars").getPublicUrl(path);
-      setAvatarUrl(data.publicUrl);
-    }catch(error:any){setAvatarUrl(previousAvatarUrl);Alert.alert("V1CE",error?.message||t("profile.uploadError"));}
+      const {url}=await uploadModeratedPhoto(await response.arrayBuffer(),"avatar");
+      setAvatarUrl(url);
+    }catch(error:any){Alert.alert("V1CE",error?.message||t("profile.uploadError"));}
     finally{setUploading(false);}
   };
 
   const save=async()=>{
-    if(saving||!profile.id)return;
+    if(saving||uploading||!profile.id)return;
     setSaving(true);
     try{
       const values={display_name:displayName.trim().slice(0,20),birthday:birthday||null,personal_quote:quote.trim().slice(0,QUOTE_MAX),default_avatar_seed:avatarSeed,show_coin:showCoin,avatar_url:avatarUrl||null};
@@ -82,12 +74,12 @@ export default function ProfileScreen(){
 
     <View style={styles.avatarHero}>
       {avatarUrl?<Image source={{uri:avatarUrl}} style={styles.avatarImage}/>:<LofiAvatar seed={avatarSeed} size={150}/>}
-      <TouchableOpacity onPress={pickAvatar} style={[styles.camera,{backgroundColor:colors.foreground,borderColor:colors.background}]}>
+      <TouchableOpacity onPress={pickAvatar} disabled={uploading||saving} style={[styles.camera,{backgroundColor:colors.foreground,borderColor:colors.background}]}>
         <Feather name="camera" size={20} color={colors.background}/>
       </TouchableOpacity>
     </View>
 
-    <TouchableOpacity onPress={pickAvatar} disabled={uploading} style={[styles.actionRow,{borderColor:colors.border}]}>
+    <TouchableOpacity onPress={pickAvatar} disabled={uploading||saving} style={[styles.actionRow,{borderColor:colors.border}]}>
       <Feather name="image" size={20} color={colors.foreground}/>
       <Text style={[styles.actionText,{color:colors.foreground}]}>{uploading?t("profile.uploading"):t("profile.uploadPhoto")}</Text>
       <Feather name="chevron-right" size={20} color={colors.foreground}/>
@@ -100,7 +92,7 @@ export default function ProfileScreen(){
 
     <Text style={[styles.sectionLabel,{color:colors.foreground}]}>{t("profile.defaultPictures")}</Text>
     <View style={styles.avatarGrid}>
-      {AVATARS.map(a=><TouchableOpacity key={a} onPress={()=>{setAvatarSeed(a);setAvatarUrl("");}} style={[styles.avatarChoice,{borderColor:avatarSeed===a&&!avatarUrl?colors.foreground:"transparent"}]}>
+      {AVATARS.map(a=><TouchableOpacity key={a} disabled={uploading} onPress={()=>{setAvatarSeed(a);setAvatarUrl("");}} style={[styles.avatarChoice,{borderColor:avatarSeed===a&&!avatarUrl?colors.foreground:"transparent"}]}>
         <LofiAvatar seed={a} size={58}/>
       </TouchableOpacity>)}
     </View>
@@ -143,7 +135,7 @@ export default function ProfileScreen(){
       </View>
     </View>
 
-    <TouchableOpacity onPress={save} disabled={saving} style={[styles.save,{backgroundColor:colors.foreground,opacity:saving?.55:1}]}>
+    <TouchableOpacity onPress={save} disabled={saving||uploading} style={[styles.save,{backgroundColor:colors.foreground,opacity:(saving||uploading)?.55:1}]}>
       <Text style={[styles.saveText,{color:colors.background}]}>{saving?t("profile.saving"):t("profile.saveShort")}</Text>
     </TouchableOpacity>
   </ScrollView><ZodiacPickerSheet visible={zodiacPickerOpen} value={zodiac} onConfirm={sign=>{setZodiac(sign);setZodiacPickerOpen(false);}} onCancel={()=>setZodiacPickerOpen(false)}/></>;

@@ -1,0 +1,25 @@
+{
+  "taskId": "QA-02",
+  "status": "TESTED_AT_CHECKPOINT",
+  "scope": "source",
+  "revision": "recovery/simulator-state at dff56c6",
+  "changes": "Snapshot and auth regressions at local checkpoint.",
+  "blockers": [],
+  "sourceChecks": [
+    {
+      "command": "node --test tests/*.test.cjs",
+      "result": "passed",
+      "details": "15 tests passed at baseline per PROJECT_CONTINUITY.md."
+    }
+  ],
+  "devices": {
+    "ios": {
+      "result": "not-applicable",
+      "details": "Source workflow or checkpoint evidence only."
+    },
+    "android": {
+      "result": "not-applicable",
+      "details": "Source workflow or checkpoint evidence only."
+    }
+  }
+}

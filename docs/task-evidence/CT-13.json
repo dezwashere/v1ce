@@ -1,0 +1,40 @@
+{
+  "taskId": "CT-13",
+  "status": "VERIFIED",
+  "scope": "source",
+  "revision": "working tree over recovery/simulator-state at dff56c6, workflow pass",
+  "changes": "Added startup, backlog and handoff checks and shared CI and confirmed OTA gates.",
+  "blockers": [],
+  "sourceChecks": [
+    {
+      "command": "npm run check",
+      "result": "passed",
+      "details": "Exit 0. Backlog and evidence validation, TypeScript and 23 Node tests passed."
+    },
+    {
+      "command": "npm run workflow:startup -- CT-13 and npm run workflow:handoff -- CT-13",
+      "result": "passed",
+      "details": "Both exited 0. Startup for deferred WG-01 exited 1 as expected."
+    },
+    {
+      "command": "Ruby Psych parse of both workflow YAML files",
+      "result": "passed",
+      "details": "Both definitions parsed successfully."
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed",
+      "details": "Exit 0."
+    }
+  ],
+  "devices": {
+    "ios": {
+      "result": "not-applicable",
+      "details": "Source workflow or checkpoint evidence only."
+    },
+    "android": {
+      "result": "not-applicable",
+      "details": "Source workflow or checkpoint evidence only."
+    }
+  }
+}

@@ -1,37 +1,48 @@
 name: Publish V1CE Phone Update
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      confirm_development_publish:
+        description: Confirm publishing an OTA update to development clients
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
 
 concurrency:
   group: v1ce-development-update
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
+      - name: Require explicit development publish confirmation
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.confirm_development_publish != true }}
+        run: |
+          echo "::error::Explicit confirmation is required for a development OTA publish"
+          exit 1
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.23.5
           cache: npm
       - name: Install dependencies
         run: npm ci
       - name: Validate app
-        run: npm run typecheck
-      - name: Ensure Expo credentials are configured
+        run: npm run check
+      - name: Publish update to installed development clients
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          CI: "1"
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
             echo "::error::EXPO_TOKEN missing; cannot publish V1CE phone update"
             exit 1
           fi
-      - name: Publish update to installed development clients
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          CI: "1"
-        run: npx eas-cli@latest update --channel development --environment development --platform all --message "V1CE ${{ github.sha }}" --non-interactive
+          npx eas-cli@latest update --channel development --environment development --platform all --message "V1CE ${{ github.sha }}" --non-interactive

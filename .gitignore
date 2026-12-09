@@ -9,7 +9,7 @@ coverage/
 .DS_Store
 *.log
 android/
-ios/
+/ios/
 assets/fonts/native/
 targets/v1ce-widget/Info.plist
 targets/v1ce-widget/assets/Caveat-Regular.ttf

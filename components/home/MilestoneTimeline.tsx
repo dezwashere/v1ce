@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Alert, Image, Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { MILESTONES } from "@/constants/app";
+import { uploadModeratedPhoto } from "@/lib/moderatedPhoto";
 import { supabase } from "@/lib/supabase";
 import { useColors } from "@/hooks/useColors";
 import { fonts } from "@/constants/typography";
@@ -42,24 +43,17 @@ export default function MilestoneTimeline({ days, userId, hideTrack=false }: { d
   };
 
   const choosePhoto = async () => {
-    if (!userId || activeDays === null) return;
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) return Alert.alert("V1CE", "Photo access is required to add a milestone picture.");
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, quality: 0.85 });
-    if (result.canceled || !result.assets[0]) return;
+    if (!userId || activeDays === null || saving) return;
     setSaving(true);
     try {
-      const asset = result.assets[0];
-      const response = await fetch(asset.uri);
-      const body = await response.arrayBuffer();
-      const extension = (asset.fileName?.split(".").pop() || asset.mimeType?.split("/").pop() || "jpg").toLowerCase();
-      const path = `${userId}/${activeDays}-${Date.now()}.${extension}`;
-      const { error } = await supabase.storage.from("milestone-photos").upload(path, body, {
-        contentType: asset.mimeType || "image/jpeg",
-      });
-      if (error) throw error;
-      const { data } = supabase.storage.from("milestone-photos").getPublicUrl(path);
-      setPhotoUrl(data.publicUrl);
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) return Alert.alert("V1CE", "Photo access is required to add a milestone picture.");
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, quality: 0.85 });
+      if (result.canceled || !result.assets[0]) return;
+      const response = await fetch(result.assets[0].uri);
+      if (!response.ok) throw new Error("Could not read the selected photo.");
+      const { url } = await uploadModeratedPhoto(await response.arrayBuffer(), "milestone");
+      setPhotoUrl(url);
     } catch (error: any) {
       Alert.alert("V1CE", error?.message || "Couldn't add that photo.");
     } finally {
@@ -110,12 +104,12 @@ export default function MilestoneTimeline({ days, userId, hideTrack=false }: { d
         })}
       </View>
 
-      <Modal visible={activeDays !== null} transparent animationType="fade" onRequestClose={() => setActiveDays(null)}>
-        <Pressable style={styles.backdrop} onPress={() => setActiveDays(null)}>
+      <Modal visible={activeDays !== null} transparent animationType="fade" onRequestClose={() => { if (!saving) setActiveDays(null); }}>
+        <Pressable style={styles.backdrop} disabled={saving} onPress={() => setActiveDays(null)}>
           <Pressable style={[styles.modal, { backgroundColor: colors.background, borderColor: colors.foreground }]} onPress={() => {}}>
             <Text style={[styles.modalTitle, { color: colors.foreground }]}>MILESTONE MEMORY</Text>
             {photoUrl ? <Image source={{ uri: photoUrl }} style={styles.photo} /> : null}
-            <TouchableOpacity onPress={choosePhoto} style={[styles.photoButton, { borderColor: colors.foreground }]}>
+            <TouchableOpacity onPress={choosePhoto} disabled={saving} style={[styles.photoButton, { borderColor: colors.foreground }]}>
               <Text style={[styles.photoButtonText, { color: colors.foreground }]}>{photoUrl ? "CHANGE PHOTO" : "ADD PHOTO"}</Text>
             </TouchableOpacity>
             <TextInput

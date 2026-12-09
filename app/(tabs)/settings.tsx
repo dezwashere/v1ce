@@ -89,8 +89,8 @@ function readableRandomNumberColor(face: string) {
       (Math.min(faceLuminance, candidateLuminance) + 0.05);
     if (ratio >= 4.5) return candidate;
   }
-  // Empty uses the app's automatic high-contrast black/white number color.
-  return "";
+  const { resolveCoinColor } = require("@/constants/coin") as typeof import("@/constants/coin");
+  return resolveCoinColor(face).text;
 }
 
 function Toggle({

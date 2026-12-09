@@ -36,7 +36,10 @@ export default function MagicEggScreen() {
       <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>A little perspective when you need it.</Text>
       <TextInput
         value={question}
-        onChangeText={setQuestion}
+        onChangeText={(text) => {
+          setQuestion(text);
+          setAnswer("");
+        }}
         onSubmitEditing={ask}
         placeholder="Ask a question..."
         placeholderTextColor={colors.mutedForeground}

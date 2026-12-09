@@ -7,6 +7,7 @@ import { supabase, TABLES, type BlockedUser, type FriendConnection } from "@/lib
 import { useColors } from "@/hooks/useColors";
 import { fonts } from "@/constants/typography";
 import { useTranslation } from "@/lib/i18n";
+import { LOUNGE_PREVIEW_ENABLED } from "@/lib/loungePreviewData";
 import FriendAvatar from "@/components/lounge/FriendAvatar";
 import CoinPreview from "@/components/lounge/CoinPreview";
 import { writeWidgetFriends } from "@/lib/widgetCache";
@@ -32,7 +33,7 @@ export default function Friends() {
   const signedIn = !!user?.id;
 
   const load = async () => {
-    if (!user?.id) return;
+    if (LOUNGE_PREVIEW_ENABLED || !user?.id) return;
     const [{ data, error }, { data: blocks, error: blockError }] = await Promise.all([
       supabase.rpc("get_my_friend_connections"),
       supabase.from(TABLES.BlockedUser).select("*").eq("blocker_id", user.id),

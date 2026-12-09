@@ -1,0 +1,25 @@
+{
+  "taskId": "RL-01",
+  "status": "VERIFIED",
+  "scope": "source",
+  "revision": "recovery/simulator-state at dff56c6",
+  "changes": "Local simulator recovery checkpoint exists.",
+  "blockers": [],
+  "sourceChecks": [
+    {
+      "command": "git log -1 --oneline dff56c6",
+      "result": "passed",
+      "details": "dff56c6 Checkpoint V1CE simulator recovery and current app development"
+    }
+  ],
+  "devices": {
+    "ios": {
+      "result": "not-applicable",
+      "details": "Source workflow or checkpoint evidence only."
+    },
+    "android": {
+      "result": "not-applicable",
+      "details": "Source workflow or checkpoint evidence only."
+    }
+  }
+}
