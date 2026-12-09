@@ -120,7 +120,7 @@ Source-only verification IDs: CT-13, QA-01, QA-02, RL-01
 | QA-14 | OPEN | Verify offline/network behavior | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
 | QA-15 | OPEN | Automate essential journeys | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
 | QA-16 | OPEN | Independent review of critical changes | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
-| RL-01 | VERIFIED | Preserve local checkpoint | — | Local commit dff56c6 exists; 103-file checkpoint; remote push not verified. |
+| RL-01 | VERIFIED | Preserve local checkpoint | — | Private recovery push verified at tested source a632aa9. Clean iOS app/widget rebuild and simulator Home check passed. Android parity and main reconciliation remain separate. |
 | RL-02 | DEFERRED | Restore GitHub authentication | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
 | RL-03 | BLOCKED | Reconcile recovery branch with main | RL-02,RL-04 | Authenticated remote access and conflict review; no automatic release. |
 | RL-04 | OPEN | Separate development/release publication | — | Local development OTA requires confirmed manual dispatch. Broader release separation remains open. |

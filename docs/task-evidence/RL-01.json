@@ -2,14 +2,24 @@
   "taskId": "RL-01",
   "status": "VERIFIED",
   "scope": "source",
-  "revision": "recovery/simulator-state at dff56c6",
-  "changes": "Local simulator recovery checkpoint exists.",
+  "revision": "recovery/simulator-state, tested source a632aa9",
+  "changes": "Preserved pending source and canonical coin assets. Reproduced the existing iOS 16.4 deployment target in Expo prebuild. Verified the private GitHub recovery branch.",
   "blockers": [],
   "sourceChecks": [
     {
-      "command": "git log -1 --oneline dff56c6",
+      "command": "Clean worktree npm ci and npm run check",
       "result": "passed",
-      "details": "dff56c6 Checkpoint V1CE simulator recovery and current app development"
+      "details": "Registry-backed lockfile install, TypeScript and 31 tests passed."
+    },
+    {
+      "command": "Clean iOS prebuild, pod install, xcodebuild and XCUITest Home check",
+      "result": "passed",
+      "details": "Containing app and widget compiled. Podfile.lock and generated Swift provider include V1CECoinRenderer. Installed on the isolated iPhone 16 Pro iOS 18.2 simulator. Native coin lighting, wordmark and six font files matched the existing simulator app byte for byte."
+    },
+    {
+      "command": "GitHub private branch readback",
+      "result": "passed",
+      "details": "Confirmed PRIVATE visibility and recovery/simulator-state at tested source a632aa9 before this documentation update."
     }
   ],
   "devices": {
