@@ -52,10 +52,10 @@ for (const [file, purpose] of [
   ["app/(tabs)/profile.tsx", "avatar"],
   ["components/home/MilestoneTimeline.tsx", "milestone"],
 ]) {
-  test(`${purpose} picker uses the moderation helper and has no direct Storage API path`, () => {
+  test(`${purpose} picker uses the moderation helper and has no direct Storage write path`, () => {
     const source = fs.readFileSync(path.join(root, file), "utf8");
     assert.ok(source.includes(`uploadModeratedPhoto(await response.arrayBuffer(),"${purpose}")`)
       || source.includes(`uploadModeratedPhoto(await response.arrayBuffer(), "${purpose}")`));
-    assert.doesNotMatch(source, /\bsupabase\.storage\b/);
+    assert.doesNotMatch(source, /\bsupabase\.storage\.from\([^)]*\)\s*\.(?:upload|update|move|copy)\s*\(/);
   });
 }

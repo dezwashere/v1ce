@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Alert, Image, Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { MILESTONES } from "@/constants/app";
@@ -8,7 +7,10 @@ import { supabase } from "@/lib/supabase";
 import { useColors } from "@/hooks/useColors";
 import { fonts } from "@/constants/typography";
 
-type Memory = { milestone_days: number; blurb: string; photo_url: string | null; is_public?: boolean };
+type Memory = { milestone_days: number; blurb: string; photo_url: string | null; is_public: boolean; photoPreview?: string };
+
+const memoryColumns = "milestone_days,blurb,photo_url,is_public";
+const previewLifetime = 300;
 
 export default function MilestoneTimeline({ days, userId, hideTrack=false }: { days: number; userId?: string; hideTrack?: boolean }) {
   const colors = useColors();
@@ -16,29 +18,40 @@ export default function MilestoneTimeline({ days, userId, hideTrack=false }: { d
   const [memories, setMemories] = useState<Record<number, Memory>>({});
   const [activeDays, setActiveDays] = useState<number | null>(null);
   const [blurb, setBlurb] = useState("");
-  const [photoUrl, setPhotoUrl] = useState("");
+  const [photoPath, setPhotoPath] = useState("");
+  const [photoPreview, setPhotoPreview] = useState("");
   const [isPublic, setIsPublic] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    setMemories({});
+    setActiveDays(null);
     if (!userId) return;
-    Promise.all([
-      supabase.from("milestone_memories").select("milestone_days,blurb,photo_url").eq("user_id", userId),
-      AsyncStorage.getItem(`v1ce_public_moments_${userId}`),
-    ]).then(([{ data }, saved]) => {
-        let publicDays: number[] = [];
-        try { const parsed = saved ? JSON.parse(saved) : []; if (Array.isArray(parsed)) publicDays = parsed.filter(value => typeof value === "number").slice(0, 3); } catch {}
-        const next: Record<number, Memory> = {};
-        (data || []).forEach((item: Memory) => { next[item.milestone_days] = { ...item, is_public: publicDays.includes(item.milestone_days) }; });
-        setMemories(next);
-      });
+    let active = true;
+    const load = async () => {
+      const { data, error } = await supabase.from("milestone_memories").select(memoryColumns).eq("user_id", userId);
+      if (!active || error) return;
+      const paths = (data || []).flatMap(memory => memory.photo_url && !memory.photo_url.includes("://") ? [memory.photo_url] : []);
+      const { data: previews } = paths.length
+        ? await supabase.storage.from("milestone-photos").createSignedUrls(paths, previewLifetime)
+        : { data: [] };
+      if (!active) return;
+      const urls = new Map((previews || []).map(item => [item.path, item.signedUrl]));
+      setMemories(Object.fromEntries((data || []).map(memory => [
+        memory.milestone_days, { ...memory, photoPreview: urls.get(memory.photo_url) || undefined },
+      ])));
+    };
+    void load();
+    return () => { active = false; };
   }, [userId]);
 
   const openMemory = (milestoneDays: number) => {
     const existing = memories[milestoneDays];
     setActiveDays(milestoneDays);
     setBlurb(existing?.blurb || "");
-    setPhotoUrl(existing?.photo_url || "");
+    const path = existing?.photo_url || "";
+    setPhotoPath(path);
+    setPhotoPreview(existing?.photoPreview || "");
     setIsPublic(!!existing?.is_public);
   };
 
@@ -52,8 +65,9 @@ export default function MilestoneTimeline({ days, userId, hideTrack=false }: { d
       if (result.canceled || !result.assets[0]) return;
       const response = await fetch(result.assets[0].uri);
       if (!response.ok) throw new Error("Could not read the selected photo.");
-      const { url } = await uploadModeratedPhoto(await response.arrayBuffer(), "milestone");
-      setPhotoUrl(url);
+      const { path, url } = await uploadModeratedPhoto(await response.arrayBuffer(), "milestone");
+      setPhotoPath(path);
+      setPhotoPreview(url);
     } catch (error: any) {
       Alert.alert("V1CE", error?.message || "Couldn't add that photo.");
     } finally {
@@ -64,19 +78,23 @@ export default function MilestoneTimeline({ days, userId, hideTrack=false }: { d
   const saveMemory = async () => {
     if (!userId || activeDays === null || saving) return;
     setSaving(true);
-    if (isPublic && !photoUrl) { setSaving(false); return Alert.alert("V1CE", "Add a photo before making this memory public."); }
+    if (isPublic && !photoPath) { setSaving(false); return Alert.alert("V1CE", "Add a photo before making this memory public."); }
     const publicCount = Object.values(memories).filter(memory => memory.is_public && memory.photo_url && memory.milestone_days !== activeDays).length;
     if (isPublic && publicCount >= 3) { setSaving(false); return Alert.alert("V1CE", "You can share up to three public photos. Make one private first."); }
-    const payload = { user_id: userId, milestone_days: activeDays, blurb: blurb.trim().slice(0, 50), photo_url: photoUrl || null, updated_at: new Date().toISOString() };
-    const { data, error } = await supabase.from("milestone_memories").upsert(payload).select().single();
-    setSaving(false);
-    if (error) return Alert.alert("V1CE", error.message);
-    const nextMemory = { ...(data as Memory), is_public: isPublic };
-    const nextMemories = { ...memories, [activeDays]: nextMemory };
-    setMemories(nextMemories);
-    const publicDays = Object.values(nextMemories).filter(memory => memory.is_public && memory.photo_url).map(memory => memory.milestone_days).slice(0, 3);
-    await AsyncStorage.setItem(`v1ce_public_moments_${userId}`, JSON.stringify(publicDays));
-    setActiveDays(null);
+    try {
+      const payload = {
+        user_id: userId, milestone_days: activeDays, blurb: blurb.trim().slice(0, 50),
+        photo_url: photoPath || null, is_public: isPublic, updated_at: new Date().toISOString(),
+      };
+      const { data, error } = await supabase.from("milestone_memories").upsert(payload, { onConflict: "user_id,milestone_days" }).select(memoryColumns).single();
+      if (error) throw error;
+      setMemories(previous => ({ ...previous, [activeDays]: { ...data, photoPreview: photoPreview || undefined } }));
+      setActiveDays(null);
+    } catch (error) {
+      Alert.alert("V1CE", error instanceof Error ? error.message : "Couldn't save that memory.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -95,7 +113,7 @@ export default function MilestoneTimeline({ days, userId, hideTrack=false }: { d
               onPress={() => openMemory(item.days)}
               style={[styles.card, { borderColor: colors.foreground, opacity: reached ? 1 : 0.42 }]}
             >
-              {memory?.photo_url ? <><Image source={{ uri: memory.photo_url }} style={styles.thumb} />{memory.is_public?<Text style={[styles.publicTag,{color:colors.foreground}]}>PUBLIC</Text>:null}</> : null}
+              {memory?.photo_url ? <>{memory.photoPreview ? <Image source={{ uri: memory.photoPreview }} style={styles.thumb} /> : null}{memory.is_public?<Text style={[styles.publicTag,{color:colors.foreground}]}>PUBLIC</Text>:null}</> : null}
               <Text style={[styles.number, { color: colors.foreground }]}>{item.days}</Text>
               <Text style={[styles.label, { color: colors.foreground }]}>{item.label}</Text>
               {reached ? <Text style={[styles.add, { color: colors.mutedForeground }]}>{memory ? "EDIT MEMORY" : "+ ADD MEMORY"}</Text> : null}
@@ -108,9 +126,9 @@ export default function MilestoneTimeline({ days, userId, hideTrack=false }: { d
         <Pressable style={styles.backdrop} disabled={saving} onPress={() => setActiveDays(null)}>
           <Pressable style={[styles.modal, { backgroundColor: colors.background, borderColor: colors.foreground }]} onPress={() => {}}>
             <Text style={[styles.modalTitle, { color: colors.foreground }]}>MILESTONE MEMORY</Text>
-            {photoUrl ? <Image source={{ uri: photoUrl }} style={styles.photo} /> : null}
+            {photoPreview ? <Image source={{ uri: photoPreview }} style={styles.photo} /> : null}
             <TouchableOpacity onPress={choosePhoto} disabled={saving} style={[styles.photoButton, { borderColor: colors.foreground }]}>
-              <Text style={[styles.photoButtonText, { color: colors.foreground }]}>{photoUrl ? "CHANGE PHOTO" : "ADD PHOTO"}</Text>
+              <Text style={[styles.photoButtonText, { color: colors.foreground }]}>{photoPath ? "CHANGE PHOTO" : "ADD PHOTO"}</Text>
             </TouchableOpacity>
             <TextInput
               value={blurb}
