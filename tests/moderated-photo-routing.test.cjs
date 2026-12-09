@@ -50,7 +50,7 @@ test("oversized photos never reach the moderation endpoint", async () => {
 
 for (const [file, purpose] of [
   ["app/(tabs)/profile.tsx", "avatar"],
-  ["components/home/MilestoneTimeline.tsx", "milestone"],
+  ["hooks/useMilestoneMemories.ts", "milestone"],
 ]) {
   test(`${purpose} picker uses the moderation helper and has no direct Storage write path`, () => {
     const source = fs.readFileSync(path.join(root, file), "utf8");
