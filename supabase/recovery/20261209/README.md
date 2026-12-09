@@ -1,0 +1,5 @@
+# V1CE schema recovery — 2026-12-09
+
+Catalog-only reconstruction of the deployed public schema and application storage policies. No production row data, credentials or user media copied. Recovered moderate-photo v3 source is in ../../functions/moderate-photo. Schema is a local fresh-database baseline, **not** an incremental production migration. Apply only in an isolated local Supabase workspace. The previous migration directory is preserved. Reconstructed tables: 10; functions: 11; RLS policies: 45; storage buckets: 5. Local Postgres 17 boot and migration passed; production and local counts agree. Realtime publication includes lounge_messages. The local scanner provider still needs separately verified configuration; never use production keys in this workspace.
+
+The local Docker network v1ce-stage-local uses com.docker.network.bridge.host_binding_ipv4=127.0.0.1. Verified API, DB and Studio listeners bind to loopback. No hosted deployment, database changes, paid builds or release action.
