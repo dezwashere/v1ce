@@ -17,9 +17,13 @@
       "entitlements": {
         "com.apple.security.application-groups": [
           "group.app.v1ce"
+        ],
+        "com.apple.developer.applesignin": [
+          "Default"
         ]
       },
-      "appleTeamId": "4UPD3DH3FP"
+      "appleTeamId": "4UPD3DH3FP",
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "app.v1ce",
@@ -48,6 +52,7 @@
       ],
       "expo-font",
       "expo-web-browser",
+      "expo-apple-authentication",
       [
         "expo-splash-screen",
         {

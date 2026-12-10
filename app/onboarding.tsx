@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -23,6 +23,8 @@ import { fonts } from "@/constants/typography";
 import CalendarField from "@/components/onboarding/CalendarField";
 import V1ceLogo from "@/components/layout/V1ceLogo";
 import { useTranslation } from "@/lib/i18n";
+import { signInWithApple } from "@/lib/appleAuth";
+import { parseAuthCallback } from "@/lib/authCallback";
 import { ONBOARDING_VERSION, ONBOARDING_VERSION_KEY } from "@/app/index";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -57,6 +59,7 @@ export default function Onboarding() {
   const [otherDoc, setOtherDoc] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [authBusy, setAuthBusy] = useState<"apple" | "google" | "email" | null>(null);
+  const authInProgress = useRef(false);
   const router = useRouter();
   const { user, setProfile } = useAuth();
   const insets = useSafeAreaInsets();
@@ -105,13 +108,23 @@ export default function Onboarding() {
   };
 
   const continueWithOAuth = async (provider: "apple" | "google") => {
-    if (authBusy) return;
+    if (authInProgress.current) return;
     if (!eula) {
       Alert.alert("Accept terms to sign in", "Please accept the EULA before signing in.");
       return;
     }
+    authInProgress.current = true;
     setAuthBusy(provider);
     try {
+      if (provider === "apple" && Platform.OS === "ios") {
+        const result = await signInWithApple();
+        if (!result) return;
+        if (result.user.email) setEmail(result.user.email);
+        if (result.fullName) setName((current) => current || result.fullName);
+        if (!result.nameSaved) Alert.alert("Signed in", "Your name could not be saved to your account. You can enter it on the next screen.");
+        setStep(1);
+        return;
+      }
       const redirectTo = Linking.createURL("/onboarding");
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
@@ -123,24 +136,23 @@ export default function Onboarding() {
       const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
       if (result.type !== "success") return;
 
-      const code = urlParam(result.url, "code");
-      if (code) {
-        const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+      const credentials = parseAuthCallback(result.url);
+      if (credentials.kind === "code") {
+        const { data: exchanged, error: exchangeError } = await supabase.auth.exchangeCodeForSession(credentials.code);
         if (exchangeError) throw exchangeError;
+        if (!exchanged.session) throw new Error("Sign-in did not create a session.");
       } else {
-        const accessToken = urlParam(result.url, "access_token");
-        const refreshToken = urlParam(result.url, "refresh_token");
-        if (accessToken && refreshToken) {
-          const { error: sessionError } = await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          });
-          if (sessionError) throw sessionError;
-        }
+        const { data: restored, error: sessionError } = await supabase.auth.setSession({
+          access_token: credentials.accessToken,
+          refresh_token: credentials.refreshToken,
+        });
+        if (sessionError) throw sessionError;
+        if (!restored.session) throw new Error("Sign-in did not create a session.");
       }
 
       const { data: currentUser, error: userError } = await supabase.auth.getUser();
       if (userError) throw userError;
+      if (!currentUser.user || currentUser.user.is_anonymous) throw new Error("Provider sign-in did not return an authenticated account.");
       if (currentUser.user?.email) setEmail(currentUser.user.email);
       setStep(1);
     } catch (error: any) {
@@ -149,6 +161,7 @@ export default function Onboarding() {
         error?.message || "Please try again."
       );
     } finally {
+      authInProgress.current = false;
       setAuthBusy(null);
     }
   };
