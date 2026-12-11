@@ -65,8 +65,8 @@ Source-only verification IDs: CT-13, QA-01, QA-02, RL-01
 | FL-02 | OPEN | Verify invitation walkthrough | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
 | FL-03 | OPEN | Verify accept and reject | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
 | FL-04 | OPEN | Verify removal and blocking | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
-| FL-05 | OPEN | Verify friend profile navigation | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
-| FL-06 | OPEN | Verify avatars | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
+| FL-05 | OPEN | Verify friend profile navigation | — | Dec 9 iOS section 3: Mia, Jordan and Sam profiles opened and returned to Friends. |
+| FL-06 | OPEN | Verify avatars | — | Dec 9 iOS section 3: all three preview friend profiles and the saved staging profile photo rendered. |
 | FL-07 | OPEN | Verify friend coins and milestones | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
 | FL-08 | OPEN | Verify birthdays and celebration cards | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
 | FL-09 | OPEN | Verify chat send/receive | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
@@ -74,7 +74,7 @@ Source-only verification IDs: CT-13, QA-01, QA-02, RL-01
 | FL-11 | OPEN | Verify chat photos/moderation | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
 | FL-12 | OPEN | Verify milestone memories and sharing | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
 | FL-13 | OPEN | Verify gratitude calendar | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
-| FL-14 | OPEN | Verify selected friends persistence | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
+| FL-14 | OPEN | Verify selected friends persistence | — | Dec 9 iOS section 3: saved Jordan, Sam, Mia order and verified the same visible order on cold relaunch. |
 | FL-15 | OPEN | Verify loading, empty and error states | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
 | AP-01 | OPEN | Verify sobriety counter/date calculations | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
 | AP-02 | OPEN | Verify milestone timeline | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
@@ -87,7 +87,7 @@ Source-only verification IDs: CT-13, QA-01, QA-02, RL-01
 | AP-09 | OPEN | Verify Magic Egg layout and keyboard | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
 | AP-10 | OPEN | Verify daily challenges | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
 | AP-11 | OPEN | Verify horoscope and zodiac selection | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
-| AP-12 | OPEN | Verify onboarding and profile editing | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
+| AP-12 | OPEN | Verify onboarding and profile editing | — | Dec 9 iOS section 3: isolated Supabase avatar save, rejection, outage and cold-launch display passed. Broader onboarding verification remains open. |
 | AP-13 | OPEN | Verify substance selection | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
 | AP-14 | OPEN | Verify premium behavior | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |
 | AP-15 | OPEN | Verify sharing and deep links | — | Requirement-specific tests, independent review where needed, relevant iOS and Android runtime evidence; no completion claim without recorded results. |

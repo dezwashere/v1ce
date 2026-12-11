@@ -1,4 +1,5 @@
-export const LOUNGE_PREVIEW_ENABLED = true;
+// Enable the local design fixture only when explicitly requested. Staging defaults to real auth and backend data.
+export const LOUNGE_PREVIEW_ENABLED = process.env.EXPO_PUBLIC_DESIGN_PREVIEW === "true";
 
 export const LOUNGE_PREVIEW_FRIENDS = [
   { id: "preview-mia", name: "Mia", days: 327, birthday: true, avatarSeed: "JORDAN", shape: "circle", color: "#F5D680", motto: "KEEP GOING", showCoin: true, zodiac: "Gemini" },

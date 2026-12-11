@@ -113,14 +113,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mounted && !signingOut.current && generation === authGeneration.current;
     const initialGeneration = authGeneration.current;
     const init = async () => {
-      let {
+      const {
         data: { session },
       } = await supabase.auth.getSession();
       const guestEmail = (await AsyncStorage.getItem("v1ce_email")) || "";
-      if (!session && isCurrent(initialGeneration)) {
-        const { data } = await supabase.auth.signInAnonymously();
-        session = data.session;
-      }
       if (!isCurrent(initialGeneration)) {
         if (mounted && (signingOut.current || !sessionIdentity.current)) setIsLoading(false);
         return;
